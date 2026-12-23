@@ -1,7 +1,8 @@
-export function catchEnter(node) {
+/** Sends a `submit` event to the field when the user presses Enter without Shift. */
+export function catchEnter(node: HTMLElement) {
     const previous = document.activeElement;
 
-    function handleKeydown(event) {
+    function handleKeydown(event: KeyboardEvent) {
         if (event.shiftKey) return;
         if (event.key !== 'Enter') return;
         event.preventDefault();
@@ -12,7 +13,7 @@ export function catchEnter(node) {
     return {
         destroy() {
             node.removeEventListener('keydown', handleKeydown);
-            previous?.focus();
+            if (previous instanceof HTMLElement) previous.focus();
         }
     };
 }

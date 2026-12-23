@@ -2,28 +2,20 @@
     import { WEBSITE_URL } from '$lib/constants';
 </script>
 
-<div class="flex flex-col p-4 w-full h-full justify-center items-center align-middle">
-    <p class="tracking-normal text-4xl font-bold mb-4 mt-4 text-nowrap text-center">Login to start</p>
+<div class="flex h-full w-full flex-col items-center justify-center p-4 align-middle">
+    <p class="mt-4 mb-4 text-center text-4xl font-bold tracking-normal text-nowrap">Login to start</p>
     <div class="flex gap-2 p-4 py-10">
-        <a
-            class="btn flex items-center gap-0 variant-filled-secondary hover:cursor-pointer h-10 rounded"
-            href={`${WEBSITE_URL}/login`}
-            target="_blank"
-        >
+        <a class="btn h-10 bg-secondary text-secondary-content" href={`${WEBSITE_URL}/login`} target="_blank">
             <p>Login</p>
-            <i class="fas fa-chevron-right" />
+            <i class="fas fa-chevron-right"></i>
         </a>
-        <a
-            class="btn flex items-center gap-2 variant-ringed hover:cursor-pointer h-10 rounded"
-            href={WEBSITE_URL}
-            target="_blank"
-        >
+        <a class="btn h-10 gap-4 ringed" href={WEBSITE_URL} target="_blank">
             <p>Visit the website</p>
-            <i class="fas fa-arrow-up-right-from-square" />
+            <i class="fas fa-arrow-up-right-from-square"></i>
         </a>
     </div>
 
-    <h2 class="text-3xl p-3 font-bold start-0">Extension features</h2>
+    <h2 class="start-0 p-3 text-3xl font-bold">Extension features</h2>
     <ul class="list-disc text-left text-xl">
         <li>Save links into LinkLinks</li>
         <li>Create new LinkLinks</li>

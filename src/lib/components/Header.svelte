@@ -1,30 +1,27 @@
-<script>
-    import { page } from '$app/stores';
-    import { WEBSITE_URL } from '$lib/constants.ts';
+<script lang="ts">
+    import { page } from '$app/state';
+    import { WEBSITE_URL } from '$lib/constants';
     import Logo3 from '$lib/components/logo/logo3.svelte';
-    import { pinned_extension_page } from '$lib/stores.ts';
+    import { pinned_extension_page } from '$lib/stores.svelte';
 </script>
 
-<div class="flex justify-between items-center align-middle px-6 pt-4">
+<div class="flex items-center justify-between px-6 pt-4 align-middle">
     <a
-        class="variant-ringed-error rounded text-sm min-w-20 flex flex-nowrap items-center py-2 align-middle gap-2 justify-center"
-        class:variant-ringed-error={true}
-        class:hover:variant-glass-error={true}
-        class:invisible={'/index.html' === $page.url.pathname || '/' === $page.url.pathname}
+        class={[
+            'flex min-w-20 flex-nowrap items-center justify-center gap-2 rounded py-2 align-middle text-sm',
+            'inset-ring inset-ring-error hover:bg-error/20',
+            ['/index.html', '/'].includes(page.url.pathname) && 'invisible'
+        ]}
         href="/"
-        on:click={() => {
-            $pinned_extension_page = null;
-        }}
+        onclick={() => (pinned_extension_page.value = null)}
     >
         <i class="fas fa-caret-left"></i>
         <span>Back</span>
     </a>
     <button
-        class="relative w-full h-10 flex items-center justify-items-center justify-center align-middle
-      hover:scale-110 transition ease-in-out duration-300"
-        on:click={() => {
-            chrome.tabs.create({ url: `${WEBSITE_URL}` });
-        }}
+        class="relative flex h-10 w-full items-center justify-center justify-items-center align-middle transition duration-300 ease-in-out hover:scale-110"
+        onclick={() => chrome.tabs.create({ url: WEBSITE_URL })}
+        title="Open linklink.ink"
     >
         <Logo3 />
     </button>

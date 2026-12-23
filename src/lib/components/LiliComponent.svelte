@@ -1,18 +1,18 @@
 <script lang="ts">
-    import { current_tab, pinned_lili_ids } from '$lib/stores';
-    import { type LiliOutput } from '$lib/api/openapi';
+    import { current_tab, pinned_lili_ids } from '$lib/stores.svelte';
+    import type { LiliOutput } from '$lib/api/openapi';
     import { WEBSITE_URL } from '$lib/constants';
     import { zero_uuid } from '$lib/uuid';
-    import Tooltip from 'sv-tooltip';
     import { add_link_to_lili } from '$lib/api_helpers';
 
-    export let lili: LiliOutput;
-    export let on_update = () => {};
+    interface Props {
+        lili: LiliOutput;
+    }
 
-    let _is_already_added = (lili: LiliOutput) => {
-        return lili.links.some((link) => link.url === $current_tab?.url) === true;
-    };
-    let is_already_added = _is_already_added(lili);
+    let { lili }: Props = $props();
+
+    const is_already_added = $derived(lili.links.some((link) => link.url === current_tab.value?.url));
+    const is_pinned = $derived(pinned_lili_ids.value.includes(lili.id));
 
     async function add_single_tab_to_lili() {
         await add_link_to_lili(
@@ -21,46 +21,42 @@
                     id: zero_uuid,
                     lili_id: lili.id,
                     order_in_list: 0,
-                    url: $current_tab?.url ?? '',
-                    name: $current_tab?.title ?? '',
+                    url: current_tab.value?.url ?? '',
+                    name: current_tab.value?.title ?? '',
                     description: ''
                 }
             ],
             lili
         );
-        is_already_added = _is_already_added(lili);
-        on_update();
     }
-    $: pinned = $pinned_lili_ids.includes(lili.id);
-    let toggle_pin = async () => {
-        if (pinned) {
-            $pinned_lili_ids = $pinned_lili_ids.filter((id) => id !== lili.id);
-            on_update();
+
+    const toggle_pin = () => {
+        if (is_pinned) {
+            pinned_lili_ids.value = pinned_lili_ids.value.filter((id) => id !== lili.id);
         } else {
-            $pinned_lili_ids = [...$pinned_lili_ids, lili.id];
-            on_update();
+            pinned_lili_ids.value = [...pinned_lili_ids.value, lili.id];
         }
     };
 </script>
 
-<div class="flex max-h-14 min-h-14 rounded justify-between w-full h-full border border-gray-500 group">
-    <button class="sqbtn-right hover:text-lg px-2 group/nested rounded-l" on:click={toggle_pin}>
+<div class="group flex h-full max-h-14 min-h-14 w-full justify-between rounded border border-gray-500">
+    <button
+        class="group/nested btn-row rounded-l border-r px-2 hover:text-lg"
+        onclick={toggle_pin}
+        title={is_pinned ? 'Unpin' : 'Pin'}
+    >
         <i
-            class={`fas fa-thumbtack ${!pinned ? 'group-hover/nested:text-white' : ''}`}
-            class:-rotate-45={!pinned}
-            class:text-gray-400={!pinned}
-            class:text-[#08FAF5]={pinned}
-        />
+            class={[
+                'fas fa-thumbtack',
+                is_pinned ? 'text-[#08FAF5]' : '-rotate-45 text-gray-400 group-hover/nested:text-white'
+            ]}
+        ></i>
     </button>
-    <a class="flex flex-col w-full backdrop-blur-xl truncate h-full p-2 pt-1" href={`/lili/?id=${lili.id}`}>
-        <h1 class="text-base h-6 text-white group-hover:underline">{lili.name}</h1>
-        <span class="text-xs h-4 flex truncate">
-            {#if lili.public_access}
-                <i class="fas fa-globe translate-y-0.5 pr-1.5 italic" />
-            {:else}
-                <i class="fas fa-lock translate-y-0.5 pr-1.5 italic" />
-            {/if}
-            <i class="fas fa-link translate-y-0.5 pr-0.5" />
+    <a class="flex h-full w-full flex-col truncate p-2 pt-1 backdrop-blur-xl" href={`/lili/?id=${lili.id}`}>
+        <h1 class="h-6 text-base text-white group-hover:underline">{lili.name}</h1>
+        <span class="flex h-4 truncate text-xs">
+            <i class={['fas translate-y-0.5 pr-1.5 italic', lili.public_access ? 'fa-globe' : 'fa-lock']}></i>
+            <i class="fas fa-link translate-y-0.5 pr-0.5"></i>
             {lili.n_links}
             {lili.description !== '' ? `-` : ``}
             {lili.description}
@@ -69,45 +65,27 @@
 
     <div class="flex min-h-full">
         <button
-            on:click={() => {
-                chrome.tabs.create({ url: `${WEBSITE_URL}/lili/${lili.id}` });
-            }}
-            class="fas fa-up-right-from-square sqbtn-left text-lg"
-        >
-        </button>
+            onclick={() => chrome.tabs.create({ url: `${WEBSITE_URL}/lili/${lili.id}` })}
+            class="fas fa-up-right-from-square btn-row border-l text-lg"
+            title="Open on linklink.ink"
+        ></button>
 
         {#if is_already_added}
-            <Tooltip tip="Already added" left>
-                <div class="flex items-center justify-center align-center sqbtn-left text-green-500 text-xl" disabled>
+            <div class="tooltip tooltip-left" data-tip="Already added">
+                <div class="btn-row flex items-center justify-center border-l text-xl text-green-500">
                     <i class="fas fa-check"></i>
                 </div>
-            </Tooltip>
+            </div>
         {:else}
-            <Tooltip tip="Add current tab" left>
+            <div class="tooltip tooltip-left" data-tip="Add current tab">
                 <button
-                    class="
-                    hover:variant-ghost-success min-h-full border-l-[1px]
-                    border-gray-500 w-12 text-xl text-[#7DE95E] rounded-r relative
-                "
-                    on:click={add_single_tab_to_lili}
+                    class="relative min-h-full w-12 rounded-r border-l border-gray-500 text-xl text-[#7DE95E] hover:bg-success/20 hover:inset-ring hover:inset-ring-success"
+                    onclick={add_single_tab_to_lili}
+                    aria-label="Add current tab"
                 >
                     <i class="fas fa-square-plus"></i>
                 </button>
-            </Tooltip>
+            </div>
         {/if}
     </div>
 </div>
-
-<style>
-    .sqbtn {
-        @apply hover:variant-ghost w-12 min-h-full border-gray-500;
-    }
-
-    .sqbtn-left {
-        @apply sqbtn border-l-[1px];
-    }
-
-    .sqbtn-right {
-        @apply sqbtn border-r-[1px];
-    }
-</style>

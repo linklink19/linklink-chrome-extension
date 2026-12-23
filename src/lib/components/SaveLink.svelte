@@ -1,10 +1,11 @@
 <script lang="ts">
     import { ApiError, LinkService } from '$lib/api/openapi';
-    import { account_info_store, client_settings } from '$lib/stores';
+    import { client_settings } from '$lib/stores.svelte';
+    import { zero_uuid } from '$lib/uuid';
     import { onMount } from 'svelte';
 
-    let show_saved = false;
-    let awaiting_single_link_save = false;
+    let show_saved = $state(false);
+    let awaiting_single_link_save = $state(false);
     const saved_notification = () => {
         show_saved = true;
         setTimeout(() => {
@@ -16,11 +17,11 @@
         awaiting_single_link_save = true;
         try {
             await LinkService.linkPost({
-                liliId: $client_settings.target_lili!.id,
+                liliId: client_settings.value.target_lili!.id,
                 requestBody: [
                     {
-                        id: '00000000-0000-0000-0000-000000000000',
-                        lili_id: $client_settings.target_lili!.id,
+                        id: zero_uuid,
+                        lili_id: client_settings.value.target_lili!.id,
                         order_in_list: 0,
                         url: tab!.url!,
                         description: '',
@@ -29,7 +30,8 @@
                 ]
             });
             saved_notification();
-            $client_settings = $client_settings;
+            // A new object, so that `ListSelectorComponent` loads the list again.
+            client_settings.value = { ...client_settings.value };
         } catch (error: unknown) {
             if (error instanceof ApiError) {
                 alert(error.body.detail);
@@ -53,10 +55,8 @@
 </script>
 
 <button
-    class="h-12 w-full rounded btn"
-    class:variant-ghost-surface={!show_saved}
-    class:variant-ghost-success={show_saved}
-    on:click={save_current_link}
+    class={['btn h-12 w-full', show_saved ? 'bg-success/20 inset-ring inset-ring-success' : 'ghost']}
+    onclick={save_current_link}
     disabled={awaiting_single_link_save || show_saved}
 >
     {#if show_saved}
@@ -66,7 +66,7 @@
         <i class="w-8 p-1 text-[#08FAF5] fas fa-bookmark"></i>
         <span>
             Save
-            {$client_settings.target_lili?.name ? `to ${$client_settings.target_lili.name}` : 'URL'}
+            {client_settings.value.target_lili?.name ? `to ${client_settings.value.target_lili.name}` : 'URL'}
         </span>
     {/if}
 </button>

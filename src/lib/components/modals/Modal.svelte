@@ -1,75 +1,47 @@
 <script lang="ts">
-    export let showModal: boolean = false;
-    export let title: string = '';
+    import type { Snippet } from 'svelte';
+
+    interface Props {
+        showModal: boolean;
+        header: Snippet;
+        children: Snippet;
+    }
+
+    let { showModal = $bindable(), header, children }: Props = $props();
 
     let dialog: HTMLDialogElement;
 
-    $: if (dialog && showModal) dialog.showModal();
-    $: if (dialog && !showModal) dialog.close();
+    $effect(() => {
+        if (showModal) dialog.showModal();
+        else dialog.close();
+    });
 </script>
 
-<!-- svelte-ignore a11y-click-events-have-key-events a11y-no-noninteractive-element-interactions -->
+<!-- A click on the backdrop closes the dialog. The Escape key does the same for the keyboard. -->
 <dialog
     bind:this={dialog}
-    on:close={() => {
-        showModal = false;
+    onclose={() => (showModal = false)}
+    onclick={(event) => {
+        if (event.target === dialog) dialog.close();
     }}
-    on:click|self={() => dialog.close()}
-    class=" hide-scrollbar modal text-white rounded-lg backdrop-blur shadow-xl border border-gray-400 card"
+    class="modal bg-black/10 text-white backdrop-blur-[5px]"
 >
-    <!--    This if statement is here so that the component does not get mounted before it is supposed to.-->
+    <!-- The content is mounted only while the dialog is open, so that each opening starts fresh. -->
     {#if showModal}
-        <div class="py-3 px-3 sm:px-6">
-            <!-- svelte-ignore a11y-no-static-element-interactions -->
-            <div on:click|stopPropagation>
-                <div class="flex justify-between h-8 items-center">
-                    <slot name="header">
-                        <div class="h-8 flex items-center pr-2">{title}</div>
-                    </slot>
-                    <!-- X to close in top right-->
-                    <button
-                        on:click={() => dialog.close()}
-                        class="hover:scale-110 transition ease-in-out duration-300 flex items-center -translate-y-1 -translate-x-1 sm:translate-x-0.5"
-                    >
-                        <i class="fas fa-circle-xmark text-xl" />
-                    </button>
-                </div>
-                <hr />
-                <div class="">
-                    <slot />
-                </div>
+        <div class="modal-box w-auto max-w-full border border-gray-400 bg-base-200 px-3 py-3 shadow-xl sm:px-6">
+            <div class="flex h-8 items-center justify-between">
+                {@render header()}
+                <!-- X to close in top right-->
+                <button
+                    onclick={() => dialog.close()}
+                    title="Close"
+                    class="flex -translate-x-1 -translate-y-1 items-center transition duration-300 ease-in-out hover:scale-110 sm:translate-x-0.5"
+                >
+                    <i class="fas fa-circle-xmark text-xl"></i>
+                </button>
             </div>
+            <hr />
+            {@render children()}
         </div>
-    {:else}
-        Something went wrong.
     {/if}
 </dialog>
-
-<style>
-    dialog[open] {
-        animation: zoom 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-    }
-
-    @keyframes zoom {
-        from {
-            transform: scale(0.95);
-        }
-        to {
-            transform: scale(1);
-        }
-    }
-
-    dialog[open]::backdrop {
-        animation: fade 0.2s ease-out;
-        backdrop-filter: blur(5px);
-    }
-
-    @keyframes fade {
-        from {
-            opacity: 0;
-        }
-        to {
-            opacity: 1;
-        }
-    }
-</style>

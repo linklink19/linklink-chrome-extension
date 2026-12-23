@@ -3,9 +3,14 @@
     import { type LiliOutput, LiliService } from '$lib/api/openapi';
     import { reset_to_home } from '$lib/api/navigation';
 
-    export let lili: LiliOutput;
-    export let show = false;
-    let delete_lili = async () => {
+    interface Props {
+        lili: LiliOutput;
+        show: boolean;
+    }
+
+    let { lili, show = $bindable() }: Props = $props();
+
+    const delete_lili = async () => {
         try {
             await LiliService.liliIdDelete({ id: lili.id });
             reset_to_home();
@@ -16,24 +21,14 @@
 </script>
 
 <Modal bind:showModal={show}>
-    <svelte:fragment slot="header">
+    {#snippet header()}
         <span class="italic">This action is irreversible.</span>
-    </svelte:fragment>
-    <div class="flex flex-col min-w-[400px] gap-2">
-        <div class="w-full justify-center items-center">Delete <span class="text-error-400">{lili.name}</span>?</div>
+    {/snippet}
+    <div class="flex min-w-[400px] flex-col gap-2">
+        <div class="w-full items-center justify-center">Delete <span class="text-[#cb6b88]">{lili.name}</span>?</div>
         <div class="flex gap-4">
-            <button
-                on:click={() => {
-                    show = false;
-                }}
-                class="btn w-full border-2 border-transparent variant-ringed rounded hover:border-gray-400"
-                >Cancel</button
-            >
-            <button
-                on:click={delete_lili}
-                class="btn rounded variant-filled-error border-2 border-transparent hover:border-error-400 w-full"
-                >Delete</button
-            >
+            <button onclick={() => (show = false)} class="btn flex-1 ringed hover:inset-ring-gray-400">Cancel</button>
+            <button onclick={delete_lili} class="btn flex-1 bg-error text-error-content">Delete</button>
         </div>
     </div>
 </Modal>

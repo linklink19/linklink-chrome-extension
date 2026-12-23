@@ -1,0 +1,156 @@
+@import 'tailwindcss';
+/* In a layer, so that utilities such as `hidden` win over the `display` of an icon. */
+@import '@fortawesome/fontawesome-free/css/all.min.css' layer(base);
+
+@plugin "daisyui" {
+    themes: false;
+}
+
+/* The colors of the Skeleton theme "rocket", which the extension used before. */
+@plugin "daisyui/theme" {
+    name: 'rocket';
+    default: true;
+    prefersdark: true;
+    color-scheme: dark;
+
+    --color-base-100: #313944;
+    --color-base-200: #3c4653;
+    --color-base-300: #4b5768;
+    --color-base-content: #cdf0f6;
+    --color-primary: #06b6d4;
+    --color-primary-content: #000000;
+    --color-secondary: #3b82f6;
+    --color-secondary-content: #ffffff;
+    --color-accent: #a855f7;
+    --color-accent-content: #ffffff;
+    --color-neutral: #64748b;
+    --color-neutral-content: #ffffff;
+    --color-info: #3b82f6;
+    --color-info-content: #ffffff;
+    --color-success: #4ccb15;
+    --color-success-content: #000000;
+    --color-warning: #f4c12a;
+    --color-warning-content: #000000;
+    --color-error: #b52c55;
+    --color-error-content: #ffffff;
+
+    --radius-selector: 0.25rem;
+    --radius-field: 0.25rem;
+    --radius-box: 0.5rem;
+    --size-selector: 0.25rem;
+    --size-field: 0.25rem;
+    --border: 1px;
+    --depth: 0;
+    --noise: 0;
+}
+
+@theme {
+    --font-sans: system-ui;
+}
+
+/* Not in a layer, so that these win over daisyUI and over the CSS that Chrome adds to extension pages (75% text). */
+:root {
+    background:
+        radial-gradient(at 0% 0%, --alpha(var(--color-secondary) / 33%), transparent 50%) fixed,
+        radial-gradient(at 98% 1%, --alpha(var(--color-error) / 33%), transparent 50%) fixed,
+        var(--color-base-100);
+    scrollbar-color: rgba(255, 255, 255, 0.1) rgba(0, 0, 0, 0.05);
+    scrollbar-width: thin;
+}
+
+body {
+    font-size: 1rem;
+}
+
+@layer base {
+    hr,
+    ::after,
+    ::before,
+    * {
+        border-color: var(--color-neutral);
+    }
+
+    button:not(:disabled) {
+        cursor: pointer;
+    }
+
+    h1,
+    h2 {
+        font-weight: bold;
+    }
+}
+
+/* daisyUI components with the sizes and colors of LinkLink. */
+@utility btn {
+    @apply h-auto shrink gap-2 border-0 bg-transparent px-5 py-2 text-base font-normal whitespace-nowrap text-inherit shadow-none;
+
+    &:hover:not(:disabled) {
+        filter: brightness(1.15);
+    }
+
+    &:disabled {
+        opacity: 0.5;
+    }
+}
+
+@utility input {
+    @apply field;
+}
+
+@utility textarea {
+    @apply field;
+}
+
+@utility field {
+    @apply w-full border-transparent bg-base-300 text-base;
+
+    &:focus,
+    &:focus-within {
+        @apply border-primary outline-none;
+    }
+}
+
+@utility checkbox {
+    @apply size-5 border-transparent bg-base-300 p-1;
+
+    &:checked {
+        @apply bg-primary text-white;
+    }
+}
+
+/* daisyUI makes the text in a dialog and in a tooltip smaller. */
+@utility modal-box {
+    @apply text-base;
+}
+
+@utility tooltip {
+    --tt-bg: #0f172a;
+
+    &::before {
+        @apply text-base text-white;
+    }
+}
+
+/* Buttons with a thin line, and the same with a weak fill. */
+@utility ringed {
+    @apply inset-ring inset-ring-neutral;
+}
+
+@utility ghost {
+    @apply bg-neutral/20 inset-ring inset-ring-neutral;
+}
+
+/* Buttons in the row above the title of a list. */
+@utility btn-title {
+    @apply flex size-14 items-center justify-center rounded ringed;
+}
+
+/* Buttons at the ends of a list row. */
+@utility btn-row {
+    @apply min-h-full w-12 border-gray-500 hover:ghost;
+}
+
+/* Fades the end of a long line, so that the buttons at the right stay readable. */
+@utility fade-right {
+    mask-image: linear-gradient(to right, black calc(100% - 100px), transparent calc(100% - 45px));
+}

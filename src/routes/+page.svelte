@@ -2,7 +2,7 @@
     import LoginComponent from '$lib/components/LoginComponent.svelte';
 
     import { AuthService } from '$lib/api/openapi';
-    import { account_info_store, pinned_extension_page } from '$lib/stores';
+    import { account_info_store, pinned_extension_page } from '$lib/stores.svelte';
     import { onMount } from 'svelte';
     import UserLilis from '$lib/components/UserLilis.svelte';
     import { refresh_user_lilis } from '$lib/api_helpers';
@@ -15,30 +15,32 @@
             let account_info = await AuthService.authCheckAuthGet({});
             if (account_info) {
                 console.log('logged in');
-                $account_info_store = account_info;
+                account_info_store.value = account_info;
             } else {
                 console.log('not logged in');
                 try {
                     await AuthService.authRefreshTokensPost({});
-                } catch {}
+                } catch {
+                    // The next check shows if the user is logged in.
+                }
                 account_info = await AuthService.authCheckAuthGet({});
                 if (account_info) {
                     console.log('logged in after refresh');
-                    $account_info_store = account_info;
+                    account_info_store.value = account_info;
                 } else {
                     console.log('not logged in after refresh');
-                    $account_info_store = null;
+                    account_info_store.value = null;
                 }
             }
             if (account_info) {
                 await refresh_user_lilis();
-                if ($pinned_extension_page !== null) {
-                    goto($pinned_extension_page);
+                if (pinned_extension_page.value !== null) {
+                    goto(pinned_extension_page.value);
                 }
             }
         } catch {
             console.log('error logging in');
-            $account_info_store = null;
+            account_info_store.value = null;
         }
     };
 
@@ -50,7 +52,7 @@
     });
 </script>
 
-{#if $account_info_store}
+{#if account_info_store.value}
     <Header />
     <div class="py-4 pt-2 flex flex-col gap-2 w-full">
         <UserLilis />

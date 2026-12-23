@@ -1,44 +1,61 @@
 <script lang="ts">
     import { LiliService } from '$lib/api/openapi';
     import { WEBSITE_URL } from '$lib/constants';
-    import { client_settings, client_status } from '$lib/stores';
+    import { client_settings, client_status } from '$lib/stores.svelte';
+    import { zero_uuid } from '$lib/uuid';
     import { tick } from 'svelte';
 
-    let linklink_name = 'My New LinkLink';
-    let linklink_name_to_save = '';
-    let input_box: HTMLInputElement;
+    const NAME_DEFAULT = 'My New LinkLink';
 
-    let awaiting_tabs_save = false;
+    let linklink_name = $state(NAME_DEFAULT);
+    let input_box = $state<HTMLInputElement>();
+    let awaiting_tabs_save = $state(false);
 
-    const save_all_tabs = () => {
-        linklink_name_to_save = linklink_name;
-        chrome.tabs.query({ currentWindow: true }, actually_save_tabs_to_new_list);
-        // reset
-        linklink_name = 'My New LinkLink';
-        $client_status.saving_all_tabs = false;
+    const set_saving_all_tabs = (saving_all_tabs: boolean) => {
+        client_status.value = { ...client_status.value, saving_all_tabs };
     };
 
-    const actually_save_tabs_to_new_list = async (tabs) => {
-        // tabs have .title and .url
+    const start = async () => {
+        set_saving_all_tabs(true);
+        await tick();
+        input_box?.focus();
+        input_box?.select();
+    };
+
+    const reset = () => {
+        linklink_name = NAME_DEFAULT;
+        set_saving_all_tabs(false);
+    };
+
+    const save_all_tabs = async () => {
+        const name = linklink_name;
+        reset();
         awaiting_tabs_save = true;
         try {
-            let new_lili = await LiliService.liliPost({
+            const tabs = await chrome.tabs.query({ currentWindow: true });
+            const new_lili = await LiliService.liliPost({
                 requestBody: {
-                    id: '00000000-0000-0000-0000-000000000000',
-                    name: linklink_name_to_save,
+                    id: zero_uuid,
+                    name,
                     description: '',
-                    links: tabs.map((tab, idx) => {
+                    links: tabs.map((tab, index) => {
                         return {
-                            order_in_list: idx,
-                            name: tab.title,
-                            url: tab.url
+                            id: zero_uuid,
+                            lili_id: zero_uuid,
+                            order_in_list: index,
+                            name: tab.title ?? '',
+                            url: tab.url ?? '',
+                            description: ''
                         };
                     }),
                     public_access: false,
                     unlisted: false
                 }
             });
-            $client_settings.target_lili = { id: new_lili.id, name: new_lili.name };
+            client_settings.value = {
+                ...client_settings.value,
+                target_lili: { id: new_lili.id, name: new_lili.name }
+            };
             await chrome.tabs.create({ url: `${WEBSITE_URL}/lili/${new_lili.id}` });
         } catch {
             console.log('error saving tabs');
@@ -48,46 +65,28 @@
     };
 </script>
 
-{#if $client_status.saving_all_tabs}
+{#if client_status.value.saving_all_tabs}
     <div class="flex items-center gap-2">
-        <button
-            class="h-8 w-8 fas fa-x text-sm text-error-500 hover:scale-125"
-            on:click={() => {
-                linklink_name = 'My New LinkLink';
-                $client_status.saving_all_tabs = false;
-            }}
-        />
+        <button class="fas fa-x h-8 w-8 text-sm text-error hover:scale-125" onclick={reset} title="Cancel"></button>
         <input
             type="text"
-            class="w-full input"
+            class="input"
             placeholder="LinkLink Name"
             bind:value={linklink_name}
             bind:this={input_box}
-            on:focus={async () => {
-                input_box.select();
-            }}
+            onfocus={() => input_box?.select()}
             disabled={awaiting_tabs_save}
-            on:keydown={(e) => {
-                if (e.key === 'Enter') {
-                    save_all_tabs();
-                }
+            onkeydown={(event) => {
+                if (event.key === 'Enter') save_all_tabs();
             }}
         />
-        <button class="h-12 w-12 rounded btn variant-ghost" disabled={awaiting_tabs_save} on:click={save_all_tabs}>
-            <i class="w-8 p-1 fas fa-window-restore"></i>
+        <button class="btn h-12 w-12 ghost" disabled={awaiting_tabs_save} onclick={save_all_tabs} title="Save all tabs">
+            <i class="fas fa-window-restore w-8 p-1"></i>
         </button>
     </div>
 {:else}
-    <button
-        class="h-12 w-full rounded btn variant-ghost"
-        on:click={async () => {
-            $client_status.saving_all_tabs = true;
-            await tick();
-            input_box.focus();
-            input_box.select();
-        }}
-    >
-        <i class="w-8 p-1 fas fa-window-restore"></i>
+    <button class="btn h-12 w-full ghost" onclick={start}>
+        <i class="fas fa-window-restore w-8 p-1"></i>
         <span> Save All Tabs</span>
     </button>
 {/if}

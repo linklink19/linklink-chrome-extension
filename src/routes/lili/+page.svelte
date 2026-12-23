@@ -1,187 +1,177 @@
 <script lang="ts">
     // get from query param
     import LinkComponent from '$lib/components/LinkComponent.svelte';
-    import { current_tab, pinned_extension_page, user_lilis } from '$lib/stores';
+    import { current_tab, pinned_extension_page } from '$lib/stores.svelte';
     import { BookmarkService, type LiliOutput, LiliService, LinkService } from '$lib/api/openapi';
-    import { onMount } from 'svelte';
-    import { goto } from '$app/navigation';
+    import { onMount, untrack } from 'svelte';
     import { WEBSITE_URL } from '$lib/constants';
-    import { page } from '$app/stores';
-    import Tooltip from 'sv-tooltip';
     import DeleteLiliModal from '$lib/components/modals/DeleteLiliModal.svelte';
     import { zero_uuid } from '$lib/uuid';
     import { add_all_tabs, has_all_tabs } from '$lib/api_helpers';
+    import { reset_to_home } from '$lib/api/navigation';
+    import type { PageProps } from './$types';
 
-    export let data;
+    let { data }: PageProps = $props();
 
-    let lili: LiliOutput = data.lili;
+    // Starts with the stored list. `onMount` gets the current one.
+    let lili = $state<LiliOutput | undefined>(untrack(() => data.lili));
+    let show_delete_modal = $state(false);
+    const is_already_added = $derived(lili?.links.some((link) => link.url === current_tab.value?.url) === true);
 
     onMount(async () => {
-        if (lili === undefined || lili.id === undefined) {
-            goto('/');
+        if (lili === undefined) {
+            // The pinned list does not exist any more. Without the reset, the home page leads back here.
+            reset_to_home();
+            return;
         }
-        $pinned_extension_page = `lili/?id=${lili.id}`;
+        pinned_extension_page.value = `lili/?id=${lili.id}`;
         lili = await LiliService.liliIdGet({ id: lili.id }); // refresh
     });
 
-    let toggle_bookmark = async () => {
+    const toggle_bookmark = async (lili: LiliOutput) => {
         try {
-            let n_bookmarks = await BookmarkService.bookmarkPost({ liliId: lili.id, bookmark: !lili.bookmarked });
+            const n_bookmarks = await BookmarkService.bookmarkPost({ liliId: lili.id, bookmark: !lili.bookmarked });
             lili.bookmarked = !lili.bookmarked;
             lili.n_bookmarks = n_bookmarks;
-        } catch (e) {
-            console.error(e);
+        } catch (error) {
+            console.error(error);
         }
     };
-    let show_delete_modal = false;
 
-    let open_links_as_tabs = async () => {
-        let urls = lili.links.filter((link) => !link.is_section).map((link) => link.url);
-        chrome.windows.create({ url: urls }, function (window) {
-            console.log('New window created with 5 tabs:', window);
-        });
+    const open_links_as_tabs = async (lili: LiliOutput) => {
+        const urls = lili.links.filter((link) => !link.is_section).map((link) => link.url ?? '');
+        await chrome.windows.create({ url: urls });
     };
 
-    // Note: optional needed because prerender
-    $: is_already_added = lili?.links.some((link) => link.url === $current_tab?.url) === true;
-    async function add_link_to_lili() {
+    async function add_link_to_lili(lili: LiliOutput) {
         try {
-            let new_links = await LinkService.linkPost({
+            const new_links = await LinkService.linkPost({
                 liliId: lili.id,
                 requestBody: [
                     {
                         id: zero_uuid,
                         lili_id: lili.id,
                         order_in_list: 0,
-                        url: $current_tab?.url ?? '',
-                        name: $current_tab?.title ?? '',
+                        url: current_tab.value?.url ?? '',
+                        name: current_tab.value?.title ?? '',
                         description: ''
                     }
                 ]
             });
             lili.links = [...new_links, ...lili.links]; // technically order is broken here.
-        } catch (e) {
+        } catch {
             alert('Error saving link');
         }
     }
 </script>
 
-<!--{#if lili !== undefined} Because of prerender bullshit-->
 {#if lili !== undefined}
     <DeleteLiliModal bind:show={show_delete_modal} {lili} />
-    <div class="flex flex-col gap-2 overflow-y-auto max-h-[555px] overflow-x-hidden pl-4 pr-2">
-        <div class="py-2.5 gap-4 grid grid-cols-6">
-            <Tooltip tip="Back" bottom>
+    <div class="flex max-h-[555px] flex-col gap-2 overflow-x-hidden overflow-y-auto pr-2 pl-4">
+        <div class="grid grid-cols-6 gap-4 py-2.5">
+            <div class="tooltip tooltip-bottom size-14" data-tip="Back">
                 <a
-                    class="sqbtntop group text-3xl hover:text-4xl hover:text-[#08FAF5]"
-                    class:invisible={'/index.html' === $page.url.pathname || '/' === $page.url.pathname}
+                    class="btn-title text-3xl hover:text-4xl hover:text-[#08FAF5]"
                     href="/"
-                    on:click={() => {
-                        $pinned_extension_page = null;
-                    }}
+                    onclick={() => (pinned_extension_page.value = null)}
+                    aria-label="Back"
                 >
                     <i class="fas fa-caret-left"></i>
                 </a>
-            </Tooltip>
-            <Tooltip tip="Delete LinkLink" bottom>
+            </div>
+            <div class="tooltip tooltip-bottom size-14" data-tip="Delete LinkLink">
                 <button
-                    on:click={() => {
-                        show_delete_modal = true;
-                    }}
-                    class="sqbtntop group"
+                    onclick={() => (show_delete_modal = true)}
+                    class="btn-title hover:text-2xl hover:text-red-500"
+                    aria-label="Delete LinkLink"
                 >
-                    <i class={`fas fa-trash group-hover:text-2xl group-hover:text-red-500`} />
+                    <i class="fas fa-trash"></i>
                 </button>
-            </Tooltip>
-            <Tooltip tip="Open LinkLink As Tabs" bottom>
-                <button on:click={open_links_as_tabs} class="sqbtntop group">
-                    <i class={`fa-regular fa-share-from-square group-hover:text-2xl group-hover:text-[#08FAF5]`} />
+            </div>
+            <div class="tooltip tooltip-bottom size-14" data-tip="Open LinkLink As Tabs">
+                <button
+                    onclick={() => open_links_as_tabs(lili!)}
+                    class="btn-title hover:text-2xl hover:text-[#08FAF5]"
+                    aria-label="Open LinkLink As Tabs"
+                >
+                    <i class="fa-regular fa-share-from-square"></i>
                 </button>
-            </Tooltip>
-            <Tooltip tip="Toggle Bookmark" bottom>
-                <button on:click={toggle_bookmark} class="sqbtntop group">
-                    {#if lili.bookmarked}
-                        <i class="fas fa-bookmark group-hover:text-2xl text-[#08FAF5]" />
-                    {:else}
-                        <i class="far fa-bookmark group-hover:text-2xl group-hover:text-[#08FAF5]" />
-                    {/if}
+            </div>
+            <div class="tooltip tooltip-bottom size-14" data-tip="Toggle Bookmark">
+                <button
+                    onclick={() => toggle_bookmark(lili!)}
+                    class={['btn-title hover:text-2xl hover:text-[#08FAF5]', lili.bookmarked && 'text-[#08FAF5]']}
+                    aria-label="Toggle Bookmark"
+                >
+                    <i class={[lili.bookmarked ? 'fas' : 'far', 'fa-bookmark']}></i>
                 </button>
-            </Tooltip>
+            </div>
             {#if has_all_tabs(lili)}
-                <Tooltip tip="Already Added Tabs" bottom>
-                    <button class="sqbtntop group text-[#7DE95E]" disabled>
-                        <i class="fas fa-check-double w-5 h-5" />
+                <div class="tooltip tooltip-bottom size-14" data-tip="Already Added Tabs">
+                    <button class="btn-title text-[#7DE95E]" disabled aria-label="Already Added Tabs">
+                        <i class="fas fa-check-double"></i>
                     </button>
-                </Tooltip>
+                </div>
             {:else}
-                <Tooltip tip="Add All Tabs" bottom>
+                <div class="tooltip tooltip-bottom size-14" data-tip="Add All Tabs">
                     <button
-                        class="sqbtntop group hover:text-[#08FAF5]"
-                        on:click={async () => {
-                            await add_all_tabs(lili);
-                            lili = lili;
-                        }}
+                        class="btn-title hover:text-[#08FAF5]"
+                        onclick={() => add_all_tabs(lili!)}
+                        aria-label="Add All Tabs"
                     >
-                        <i class="fas fa-list-check w-5 h-5" />
+                        <i class="fas fa-list-check"></i>
                     </button>
-                </Tooltip>
+                </div>
             {/if}
 
             {#if !is_already_added}
-                <Tooltip tip="Add Current Tab" bottom>
-                    <button on:click={add_link_to_lili} class="sqbtntop group">
-                        <i class={`fas fa-square-plus group-hover:text-2xl group-hover:text-[#08FAF5]`} />
+                <div class="tooltip tooltip-bottom size-14" data-tip="Add Current Tab">
+                    <button
+                        onclick={() => add_link_to_lili(lili!)}
+                        class="btn-title hover:text-2xl hover:text-[#08FAF5]"
+                        aria-label="Add Current Tab"
+                    >
+                        <i class="fas fa-square-plus"></i>
                     </button>
-                </Tooltip>
+                </div>
             {:else}
-                <Tooltip tip="Already Added" bottom>
-                    <button class="sqbtntop group" disabled>
-                        <i class="fas fa-check text-[#7DE95E]" />
+                <div class="tooltip tooltip-bottom size-14" data-tip="Already Added">
+                    <button class="btn-title text-[#7DE95E]" disabled aria-label="Already Added">
+                        <i class="fas fa-check"></i>
                     </button>
-                </Tooltip>
+                </div>
             {/if}
         </div>
-        <div class="gap-4 flex align-middle justify-center group relative rounded px-2">
+        <div class="group relative flex justify-center gap-4 rounded px-2 align-middle">
             <button
-                on:click={() => {
-                    chrome.tabs.create({ url: `${WEBSITE_URL}/lili/${lili?.id}` });
-                }}
-                class="relative flex-1 text-center overflow-hidden
-                           border border-transparent hover:border-white
-                           p-2.5 rounded-lg"
+                onclick={() => chrome.tabs.create({ url: `${WEBSITE_URL}/lili/${lili!.id}` })}
+                class="relative flex-1 overflow-hidden rounded-lg border border-transparent p-2.5 text-center hover:border-white"
             >
                 <div
-                    class="block whitespace-nowrap overflow-hidden text-ellipsis group-hover:underline
-                                justify-items-center content-center text-3xl"
+                    class="block content-center justify-items-center overflow-hidden text-3xl text-ellipsis whitespace-nowrap group-hover:underline"
                     title={lili.name}
                 >
                     <span>{lili.name}</span>
-                    <i class="fas fa-up-right-from-square text-xl pr-3 group-hover:scale-110 -translate-y-1" />
+                    <i class="fas fa-up-right-from-square -translate-y-1 pr-3 text-xl group-hover:scale-110"></i>
                 </div>
             </button>
-            <span class="absolute -bottom-6 card group-hover:block hidden p-1 rounded text-xs"
-                >linklink.ink/lili/{lili.id}</span
-            >
+            <span class="absolute -bottom-6 hidden rounded bg-base-200 p-1 text-xs group-hover:block">
+                linklink.ink/lili/{lili.id}
+            </span>
         </div>
         {#if lili.description !== ''}
-            <div class="px-2 text-center font-light text-sm py-2">
+            <div class="px-2 py-2 text-center text-sm font-light">
                 <span>{lili.description}</span>
             </div>
         {/if}
-        <div class="gap-2 flex flex-col overflow-x-clip py-2.5">
-            {#each lili.links as link}
+        <div class="flex flex-col gap-2 overflow-x-clip py-2.5">
+            {#each lili.links as link, index (link.id)}
                 {#if link.is_section}
                     <h1 class="pt-4 pb-2">{link.name}</h1>
                 {:else}
-                    <LinkComponent {link} />
+                    <LinkComponent bind:link={lili.links[index]} />
                 {/if}
             {/each}
         </div>
     </div>
 {/if}
-
-<style>
-    .sqbtntop {
-        @apply w-14 h-14 min-h-14 max-h-14 min-w-14 max-w-14 variant-ringed flex items-center justify-center rounded;
-    }
-</style>

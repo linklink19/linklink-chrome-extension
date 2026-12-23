@@ -4,25 +4,33 @@
     import { refresh_user_lilis } from '$lib/api_helpers';
     import { catchEnter } from '$lib/components/catch_enter_directive';
     import Modal from '$lib/components/modals/Modal.svelte';
-    import { goto } from '$app/navigation';
+    import { WEBSITE_URL } from '$lib/constants';
 
-    let linklink_title: string = 'New LinkLink';
-    let creating = false;
-    export let show = false;
-    let create_linklink = async () => {
+    interface Props {
+        show: boolean;
+    }
+
+    let { show = $bindable() }: Props = $props();
+
+    let linklink_title = $state('New LinkLink');
+    let creating = $state(false);
+    let add_all_tabs = $state(false);
+    let title_input_element = $state<HTMLInputElement>();
+
+    const create_linklink = async () => {
         if (creating) {
             return;
         }
         creating = true;
 
-        let links: Array<Link> = [];
+        let links: Link[] = [];
         if (add_all_tabs) {
-            let tabs = await chrome.tabs.query({ currentWindow: true });
-            links = tabs.map((tab, idx) => {
+            const tabs = await chrome.tabs.query({ currentWindow: true });
+            links = tabs.map((tab, index) => {
                 return {
                     id: zero_uuid,
                     lili_id: zero_uuid,
-                    order_in_list: idx,
+                    order_in_list: index,
                     url: tab.url ?? '',
                     name: tab.title ?? '',
                     description: ''
@@ -30,7 +38,7 @@
             });
         }
         try {
-            let response = await LiliService.liliPost({
+            const response = await LiliService.liliPost({
                 requestBody: {
                     id: zero_uuid,
                     name: linklink_title,
@@ -41,47 +49,49 @@
                 }
             });
             await refresh_user_lilis();
-            chrome.tabs.create({ url: `https://linklink.ink/lili/${response.id}` });
-            // await goto(`/lili/?id=${response.id}`, { replaceState: true, invalidateAll: true });
-        } catch (e) {
+            chrome.tabs.create({ url: `${WEBSITE_URL}/lili/${response.id}` });
+        } catch {
             alert('Error creating LinkLink');
         } finally {
             creating = false;
             show = false;
         }
     };
-    let add_all_tabs = false;
-    let title_input_element: HTMLInputElement;
 
-    $: if (show) {
-        setTimeout(() => {
-            title_input_element.focus();
-            title_input_element.select();
+    $effect(() => {
+        if (!show) return;
+        // The browser cannot focus the field before the dialog is visible.
+        const timer = setTimeout(() => {
+            title_input_element?.focus();
+            title_input_element?.select();
         }, 50);
-    }
+        return () => clearTimeout(timer);
+    });
 </script>
 
 <Modal bind:showModal={show}>
-    <svelte:fragment slot="header">
-        <p class="font-xl">Create Linklink</p>
-    </svelte:fragment>
-    <div class="flex flex-col flex-1 min-w-[400px] gap-4">
+    {#snippet header()}
+        <p>Create Linklink</p>
+    {/snippet}
+    <div class="flex min-w-[400px] flex-1 flex-col gap-4">
         <input
             class="input cursor-pointer rounded-lg"
             placeholder="LinkLink Title..."
             bind:value={linklink_title}
             use:catchEnter
-            on:submit={create_linklink}
+            onsubmit={create_linklink}
             bind:this={title_input_element}
         />
-        <label class="flex gap-3 pl-2 items-center">
+        <label class="flex items-center gap-3 pl-2">
             <input type="checkbox" class="checkbox" bind:checked={add_all_tabs} />
             <span>Add all tabs in current window</span>
         </label>
         <button
-            on:click={create_linklink}
+            onclick={create_linklink}
             disabled={linklink_title.length === 0}
-            class="btn variant-ghost hover:variant-glass-secondary rounded">Create</button
+            class="btn ghost hover:bg-secondary/20"
         >
+            Create
+        </button>
     </div>
 </Modal>

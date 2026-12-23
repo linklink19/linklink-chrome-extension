@@ -1,45 +1,34 @@
 <script lang="ts">
     import { type Link, LinkService } from '$lib/api/openapi';
-
-    import type { PopupSettings } from '@skeletonlabs/skeleton';
-    import { clipboard } from '@skeletonlabs/skeleton';
-    import { onMount, tick } from 'svelte';
+    import { tick } from 'svelte';
     import { catchEnter } from './catch_enter_directive';
 
-    export let link: Link;
+    interface Props {
+        link: Link;
+    }
 
-    let editing_link = false;
-    let hovering = false;
-    export const enter_edit_mode = async () => {
-        // close the thing
-        await tick();
+    let { link = $bindable() }: Props = $props();
+
+    let hovering = $state(false);
+    let link_edit_mode = $state(false);
+    let link_before_edit: Link | null = null;
+    let name_input = $state<HTMLInputElement>();
+    const favicon_url = $derived(link.url ? link.url : 'https://blank.page/');
+    const favicon_src = $derived(`https://www.google.com/s2/favicons?domain=${favicon_url}`);
+
+    const enter_edit_mode = async () => {
+        link_before_edit = $state.snapshot(link);
         link_edit_mode = true;
         await tick();
-        name_input.focus();
-        name_input.select();
+        name_input?.focus();
+        name_input?.select();
     };
-
-    export let link_edit_mode = false;
-    let name_input: HTMLInputElement;
-    $: favicon_url = link.url ? link.url : 'https://blank.page/';
-    $: favicon_src = `https://www.google.com/s2/favicons?domain=${favicon_url}`;
-
-    let popupSettings: PopupSettings = {
-        event: 'click',
-        target: link.id,
-        placement: 'bottom'
-    };
-
-    let pre_edit_link: Link;
-    onMount(async () => {
-        pre_edit_link = structuredClone(link);
-    });
 
     const submit_changes = async () => {
         if (!link_edit_mode) {
             return;
         }
-        if (link.url.length == 0) {
+        if (!link.url) {
             return;
         }
         await save_changes();
@@ -48,22 +37,22 @@
     const save_changes = async () => {
         // TODO: make this faster.
         await LinkService.linkPut({ requestBody: link });
-        pre_edit_link = structuredClone(link);
         link_edit_mode = false;
         hovering = false;
     };
-    const discard_changes = async () => {
-        link = structuredClone(pre_edit_link);
+    const discard_changes = () => {
+        if (link_before_edit) link = link_before_edit;
         link_edit_mode = false;
     };
 
-    let showing_copy_tick = false;
-    function copyHandler(): void {
+    let showing_copy_tick = $state(false);
+    const copy_url = async () => {
+        await navigator.clipboard.writeText(link.url ?? '');
         showing_copy_tick = true;
         setTimeout(() => {
             showing_copy_tick = false;
         }, 1000);
-    }
+    };
 
     const delete_confirm = async () => {
         LinkService.linkDelete({ requestBody: [link.id] });
@@ -72,17 +61,14 @@
 
 <!-- Main -->
 <div
-    class="grid w-full text-xl border-gray-500 border rounded shadow-lg"
-    class:opacity-60={link.id.startsWith('unconfirmed')}
-    class:variant-glass-surface={hovering && !link_edit_mode}
-    on:mouseenter={() => {
-        hovering = true;
-    }}
-    on:mouseleave={() => {
-        hovering = false;
-    }}
-    role="link"
-    tabindex="0"
+    class={[
+        'grid w-full rounded border border-gray-500 text-xl shadow-lg',
+        link.id.startsWith('unconfirmed') && 'opacity-60',
+        hovering && !link_edit_mode && 'bg-neutral/20'
+    ]}
+    onmouseenter={() => (hovering = true)}
+    onmouseleave={() => (hovering = false)}
+    role="group"
 >
     <div class="relative m-0 flex w-full min-w-0 items-center justify-between whitespace-nowrap gap-0.5">
         <div class="w-full flex-col">
@@ -90,7 +76,7 @@
                 <a
                     href={link.url}
                     target="_blank"
-                    class="m-0 flex h-full w-full min-w-0 select-text items-center justify-between gap-2 overflow-hidden truncate whitespace-nowrap p-2 pr-0 ring-primary-500 fade-right"
+                    class="m-0 flex h-full w-full min-w-0 select-text items-center justify-between gap-2 overflow-hidden truncate whitespace-nowrap p-2 pr-0 fade-right"
                     style="color: #f0f0f0; text-decoration: none;"
                     data-sveltekit-preload-data="off"
                 >
@@ -99,22 +85,23 @@
                     <!-- title -->
                     <div
                         title={link.url}
-                        class="text-2xl"
-                        class:text-primary-400={hovering && link.name.length !== 0}
-                        class:underline={hovering && link.name.length !== 0}
-                        class:text-secondary-100={hovering}
-                        class:select-none={link.name.length !== 0}
-                        class:select-all={link.name.length === 0}
+                        class={[
+                            'text-2xl',
+                            hovering && 'text-[#d8e6fd]',
+                            hovering && link.name.length !== 0 && 'underline',
+                            link.name.length !== 0 ? 'select-none' : 'select-all'
+                        ]}
                     >
                         {link.name.length !== 0 ? link.name : link.url}
                     </div>
                     <!-- link -->
-                    <div class="grow overflow-hidden" class:link={!hovering} title={link.url}>
+                    <div class="grow overflow-hidden" title={link.url}>
                         <i
-                            class="w-full select-all overflow-hidden text-ellipsis text-sm opacity-50 text-secondary-100"
-                            class:hidden={link.name.length === 0}
-                            class:opacity-70={hovering}
-                            class:underline={hovering}
+                            class={[
+                                'w-full select-all overflow-hidden text-ellipsis text-sm text-[#d8e6fd]',
+                                hovering ? 'underline opacity-70' : 'opacity-50',
+                                link.name.length === 0 && 'hidden'
+                            ]}
                         >
                             {link.url}
                         </i>
@@ -122,16 +109,16 @@
                 </a>
                 <div class="flex items-center justify-center gap-2" class:hidden={!link_edit_mode}>
                     <button
-                        on:click={discard_changes}
+                        onclick={discard_changes}
                         type="button"
-                        class="h-10 self-center rounded-lg btn variant-ringed hover:variant-glass-warning"
+                        class="btn h-10 self-center rounded-lg ringed hover:bg-warning/20"
                     >
                         Cancel
                     </button>
                     <button
-                        on:click={save_changes}
+                        onclick={save_changes}
                         type="button"
-                        class="h-10 rounded-lg btn variant-glass-success hover:variant-ringed-success"
+                        class="btn h-10 rounded-lg bg-success/20 hover:bg-transparent hover:inset-ring hover:inset-ring-success"
                     >
                         Save
                     </button>
@@ -141,37 +128,29 @@
         <!-- Buttons - invisible if LINK row is being edited. -->
         <div class="absolute top-1/2 right-0 z-10 flex h-full -translate-y-1/2 transform" class:hidden={link_edit_mode}>
             <div class="h-full w-full">
-                <!-- bg-surface-900" class:bg-surface-800={hovering} /> -->
                 <div class="flex h-full gap-3 rounded-r pr-4">
-                    <!-- bg-surface-900" class:bg-surface-800={hovering}> -->
-                    {#if true}
-                        <!-- Client can always edit their own list -->
-                        <!-- Delete button -->
-                        <button
-                            class="hidden pl-2 text-error-400 fa-solid fa-trash hover:text-primary-500 sm:block"
-                            class:hidden={!editing_link}
-                            class:block={editing_link}
-                            class:sm:invisible={!hovering}
-                            on:click={delete_confirm}
-                        />
-                        <!-- Edit button -->
-                        <button
-                            class="hidden fa-solid fa-edit hover:text-primary-500 sm:block"
-                            class:block={editing_link}
-                            class:hidden={!editing_link}
-                            class:sm:invisible={!hovering}
-                            on:click={enter_edit_mode}
-                        />
-                    {/if}
+                    <!-- Client can always edit their own list -->
                     <button
-                        class="fa-solid"
-                        class:fa-check={showing_copy_tick}
-                        class:text-success-500={showing_copy_tick}
-                        class:hover:text-primary-500={!showing_copy_tick}
-                        class:fa-clone={!showing_copy_tick}
-                        use:clipboard={link.url}
-                        on:click={copyHandler}
-                    />
+                        class={[
+                            'fa-solid fa-trash hidden pl-2 text-[#cb6b88] hover:text-primary sm:block',
+                            !hovering && 'sm:invisible'
+                        ]}
+                        onclick={delete_confirm}
+                        title="Delete link"
+                    ></button>
+                    <button
+                        class={['fa-solid fa-edit hidden hover:text-primary sm:block', !hovering && 'sm:invisible']}
+                        onclick={enter_edit_mode}
+                        title="Edit link"
+                    ></button>
+                    <button
+                        class={[
+                            'fa-solid',
+                            showing_copy_tick ? 'fa-check text-success' : 'fa-clone hover:text-primary'
+                        ]}
+                        onclick={copy_url}
+                        title="Copy link"
+                    ></button>
                 </div>
             </div>
         </div>
@@ -181,34 +160,33 @@
         <div class="flex w-full flex-col gap-2 p-2">
             <div class="flex items-center gap-1">
                 <input
-                    class="h-10 w-full rounded-lg input mr-0.5"
+                    class="input mr-0.5 h-10 rounded-lg"
                     title="link text"
                     type="text"
                     placeholder="Title..."
                     bind:value={link.name}
                     bind:this={name_input}
                     use:catchEnter
-                    on:submit={submit_changes}
+                    onsubmit={submit_changes}
                 />
             </div>
             <input
-                class="rounded-lg input"
+                class="input rounded-lg"
                 title="link text"
                 type="text"
                 placeholder="Your link..."
                 bind:value={link.url}
                 use:catchEnter
-                on:submit={submit_changes}
+                onsubmit={submit_changes}
             />
             <!-- Editing description -->
             <div class="w-full">
                 <textarea
-                    class="rounded textarea focus:ring-3"
+                    class="textarea rounded"
                     bind:value={link.description}
                     placeholder="Description..."
                     use:catchEnter
-                    on:submit={submit_changes}
-                />
+                    onsubmit={submit_changes}></textarea>
             </div>
         </div>
     {:else if link.description}
@@ -223,44 +201,3 @@
         >
     {/if}
 </div>
-
-<style>
-    .fade-right {
-        --mask: linear-gradient(
-                to right,
-                rgba(0, 0, 0, 1) 0,
-                rgba(0, 0, 0, 1) calc(100% - 100px),
-                rgba(0, 0, 0, 0) calc(100% - 45px),
-                rgba(0, 0, 0, 0) 0
-            )
-            100% 50% / 100% 100% repeat-x;
-        -webkit-mask: var(--mask);
-        mask: var(--mask);
-    }
-
-    .fade-right-strong {
-        --mask: linear-gradient(
-                to right,
-                rgba(0, 0, 0, 1) 0,
-                rgba(0, 0, 0, 1) calc(100% - 130px),
-                rgba(0, 0, 0, 0) calc(100% - 75px),
-                rgba(0, 0, 0, 0) 0
-            )
-            100% 50% / 100% 100% repeat-x;
-        -webkit-mask: var(--mask);
-        mask: var(--mask);
-    }
-
-    .fade_left {
-        --mask: linear-gradient(
-                to left,
-                rgba(0, 0, 0, 1) 0,
-                rgba(0, 0, 0, 1) 20%,
-                rgba(0, 0, 0, 0) 100%,
-                rgba(0, 0, 0, 0) 0
-            )
-            100% 50% / 100% 100% repeat-x;
-        -webkit-mask: var(--mask);
-        mask: var(--mask);
-    }
-</style>

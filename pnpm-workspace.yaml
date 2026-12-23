@@ -1,0 +1,3 @@
+# The Font Awesome install script only prints a message.
+allowBuilds:
+    '@fortawesome/fontawesome-free': false
