@@ -57,6 +57,7 @@
     };
 
     const delete_link = async () => {
+        if (!confirm('Are you sure you want to delete this link?')) return;
         try {
             await LinkService.linkDelete({ requestBody: [link.id] });
         } catch {
