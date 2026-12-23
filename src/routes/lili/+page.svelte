@@ -18,6 +18,8 @@
     let show_delete_modal = $state(false);
     const is_already_added = $derived(lili?.links.some((link) => link.url === current_tab.value?.url) === true);
 
+    const can_edit = $derived(lili?.permissions?.includes('edit') === true);
+
     onMount(async () => {
         if (lili === undefined) {
             // The pinned list does not exist any more. Without the reset, the home page leads back here.
@@ -41,6 +43,10 @@
     const open_links_as_tabs = async (lili: LiliOutput) => {
         const urls = lili.links.filter((link) => !link.is_section).map((link) => link.url ?? '');
         await chrome.windows.create({ url: urls });
+    };
+
+    const remove_link = (link_id: string) => {
+        if (lili) lili.links = lili.links.filter((link) => link.id !== link_id);
     };
 
     async function add_link_to_lili(lili: LiliOutput) {
@@ -169,7 +175,7 @@
                 {#if link.is_section}
                     <h1 class="pt-4 pb-2">{link.name}</h1>
                 {:else}
-                    <LinkComponent bind:link={lili.links[index]} />
+                    <LinkComponent bind:link={lili.links[index]} {can_edit} ondelete={() => remove_link(link.id)} />
                 {/if}
             {/each}
         </div>

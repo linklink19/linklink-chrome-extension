@@ -154,3 +154,8 @@ body {
 @utility fade-right {
     mask-image: linear-gradient(to right, black calc(100% - 100px), transparent calc(100% - 45px));
 }
+
+/* The same with space for the three buttons of a link. */
+@utility fade-right-wide {
+    mask-image: linear-gradient(to right, black calc(100% - 165px), transparent calc(100% - 110px));
+}

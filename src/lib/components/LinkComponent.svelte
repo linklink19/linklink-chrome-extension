@@ -5,9 +5,11 @@
 
     interface Props {
         link: Link;
+        can_edit: boolean;
+        ondelete: () => void;
     }
 
-    let { link = $bindable() }: Props = $props();
+    let { link = $bindable(), can_edit, ondelete }: Props = $props();
 
     let hovering = $state(false);
     let link_edit_mode = $state(false);
@@ -54,8 +56,14 @@
         }, 1000);
     };
 
-    const delete_confirm = async () => {
-        LinkService.linkDelete({ requestBody: [link.id] });
+    const delete_link = async () => {
+        try {
+            await LinkService.linkDelete({ requestBody: [link.id] });
+        } catch {
+            alert('Error deleting link');
+            return;
+        }
+        ondelete();
     };
 </script>
 
@@ -76,7 +84,10 @@
                 <a
                     href={link.url}
                     target="_blank"
-                    class="m-0 flex h-full w-full min-w-0 select-text items-center justify-between gap-2 overflow-hidden truncate whitespace-nowrap p-2 pr-0 fade-right"
+                    class={[
+                        'm-0 flex h-full w-full min-w-0 select-text items-center justify-between gap-2 overflow-hidden truncate whitespace-nowrap p-2 pr-0',
+                        can_edit && hovering && !link_edit_mode ? 'fade-right-wide' : 'fade-right'
+                    ]}
                     style="color: #f0f0f0; text-decoration: none;"
                     data-sveltekit-preload-data="off"
                 >
@@ -129,20 +140,21 @@
         <div class="absolute top-1/2 right-0 z-10 flex h-full -translate-y-1/2 transform" class:hidden={link_edit_mode}>
             <div class="h-full w-full">
                 <div class="flex h-full gap-3 rounded-r pr-4">
-                    <!-- Client can always edit their own list -->
-                    <button
-                        class={[
-                            'fa-solid fa-trash hidden pl-2 text-[#cb6b88] hover:text-primary sm:block',
-                            !hovering && 'sm:invisible'
-                        ]}
-                        onclick={delete_confirm}
-                        title="Delete link"
-                    ></button>
-                    <button
-                        class={['fa-solid fa-edit hidden hover:text-primary sm:block', !hovering && 'sm:invisible']}
-                        onclick={enter_edit_mode}
-                        title="Edit link"
-                    ></button>
+                    {#if can_edit}
+                        <button
+                            class={[
+                                'fa-solid fa-trash pl-2 text-[#cb6b88] hover:text-primary',
+                                !hovering && 'invisible'
+                            ]}
+                            onclick={delete_link}
+                            title="Delete link"
+                        ></button>
+                        <button
+                            class={['fa-solid fa-edit hover:text-primary', !hovering && 'invisible']}
+                            onclick={enter_edit_mode}
+                            title="Edit link"
+                        ></button>
+                    {/if}
                     <button
                         class={[
                             'fa-solid',

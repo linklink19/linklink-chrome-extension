@@ -22,6 +22,8 @@
         return links_editable;
     });
 
+    const can_edit = $derived(current_lili.value?.permissions?.includes('edit') === true);
+
     const toggle_list_selection = async () => {
         const show_list_selection = !client_status.value.show_list_selection;
         client_status.value = { ...client_status.value, show_list_selection };
@@ -49,6 +51,12 @@
     };
     const update_current_lili = async (id: string) => {
         current_lili.value = await LiliService.liliIdGet({ id });
+    };
+
+    const remove_link = (link_id: string) => {
+        if (!current_lili.value) return;
+        const links = current_lili.value.links.filter((link) => link.id !== link_id);
+        current_lili.value = { ...current_lili.value, links };
     };
 
     // Runs on each change of the settings, also when the selected list stays the same.
@@ -122,7 +130,7 @@
     {#if client_settings.value.show_current_list && !client_status.value.show_list_selection}
         <div class="flex flex-col gap-2" transition:slide={{ duration: 100, easing: quintOut, axis: 'y' }}>
             {#each links as link, index (link.id)}
-                <LinkComponent bind:link={links[index]} />
+                <LinkComponent bind:link={links[index]} {can_edit} ondelete={() => remove_link(link.id)} />
             {/each}
         </div>
     {/if}
