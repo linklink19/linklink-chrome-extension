@@ -73,11 +73,7 @@
                 }
             }}
         />
-        <button
-            class="h-12 w-12 rounded btn variant-ghost"
-            disabled={awaiting_tabs_save}
-            on:click={save_all_tabs}
-        >
+        <button class="h-12 w-12 rounded btn variant-ghost" disabled={awaiting_tabs_save} on:click={save_all_tabs}>
             <i class="w-8 p-1 fas fa-window-restore"></i>
         </button>
     </div>

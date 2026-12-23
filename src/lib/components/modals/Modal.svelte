@@ -6,13 +6,14 @@
 
     $: if (dialog && showModal) dialog.showModal();
     $: if (dialog && !showModal) dialog.close();
-
 </script>
 
 <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-noninteractive-element-interactions -->
 <dialog
     bind:this={dialog}
-    on:close={() => {showModal = false}}
+    on:close={() => {
+        showModal = false;
+    }}
     on:click|self={() => dialog.close()}
     class=" hide-scrollbar modal text-white rounded-lg backdrop-blur shadow-xl border border-gray-400 card"
 >
@@ -26,8 +27,10 @@
                         <div class="h-8 flex items-center pr-2">{title}</div>
                     </slot>
                     <!-- X to close in top right-->
-                    <button on:click={() => dialog.close()}
-                            class="hover:scale-110 transition ease-in-out duration-300 flex items-center -translate-y-1 -translate-x-1 sm:translate-x-0.5">
+                    <button
+                        on:click={() => dialog.close()}
+                        class="hover:scale-110 transition ease-in-out duration-300 flex items-center -translate-y-1 -translate-x-1 sm:translate-x-0.5"
+                    >
                         <i class="fas fa-circle-xmark text-xl" />
                     </button>
                 </div>

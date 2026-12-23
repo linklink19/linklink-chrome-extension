@@ -12,31 +12,28 @@
     });
     $: favicon_url = tab?.favIconUrl ?? 'https://blank.page/';
 
-
     // Check that the tab's url is not contained in the current lili
-    $: tab_already_in_lili = $current_lili?.links.some((link) => link.url === tab?.url) === true
+    $: tab_already_in_lili = $current_lili?.links.some((link) => link.url === tab?.url) === true;
     const save_current_link = async () => {
         if (!tab) {
             return;
         }
         try {
-            let new_links = await LinkService.linkPost(
-                {
-                    liliId: $current_lili.id,
-                    requestBody: [
-                        {
-                            id: zero_uuid,
-                            lili_id: $current_lili.id,
-                            order_in_list: 0,
-                            url: tab.url ?? '',
-                            name: tab.title ?? '',
-                            description: '',
-                        }
-                    ]
-                }
-            );
+            let new_links = await LinkService.linkPost({
+                liliId: $current_lili.id,
+                requestBody: [
+                    {
+                        id: zero_uuid,
+                        lili_id: $current_lili.id,
+                        order_in_list: 0,
+                        url: tab.url ?? '',
+                        name: tab.title ?? '',
+                        description: ''
+                    }
+                ]
+            });
         } catch (e) {
-            alert("Error saving link");
+            alert('Error saving link');
         }
     };
 </script>
@@ -52,12 +49,8 @@
             </span>
         </button>
         <span class="flex items-center justify-center gap-2">
-                <img
-                    class="h-5 w-5 select-none justify-self-start icon"
-                    src={favicon_url}
-                    alt=""
-                />
-                <span>{tab?.title}</span>
+            <img class="h-5 w-5 select-none justify-self-start icon" src={favicon_url} alt="" />
+            <span>{tab?.title}</span>
         </span>
         <button
             class="btn flex justify-center items-center h-full p-2 hover:bg-white hover:bg-opacity-5
@@ -66,7 +59,6 @@
             disabled={tab_already_in_lili}
         >
             <span class="flex items-center justify-center gap-2">
-
                 <span>
                     {tab_already_in_lili ? `Saved` : `Save`}
                 </span>

@@ -27,7 +27,7 @@
             }, timeout);
         };
     }
-    $: $client_settings, update_current_lili();
+    $: ($client_settings, update_current_lili());
 
     let search_string = '';
     let search_results: NameRecord[] = [];
@@ -109,10 +109,7 @@
     </div>
     <!-- List Selection Selection -->
     {#if $client_status.show_list_selection && search_results.length > 0}
-        <div
-            class="flex flex-col gap-2 py-2"
-            transition:slide={{ duration: 100, easing: quintOut, axis: 'y' }}
-        >
+        <div class="flex flex-col gap-2 py-2" transition:slide={{ duration: 100, easing: quintOut, axis: 'y' }}>
             <input
                 type="text"
                 class="h-12 w-full rounded input"
@@ -125,10 +122,8 @@
                 {#each search_results as name_record}
                     <button
                         class="flex h-12 flex-col justify-center rounded p-2 align-middle btn text-wrap"
-                        class:variant-glass-surface={name_record.id !==
-                            $client_settings.target_lili?.id}
-                        class:variant-ringed-success={name_record.id ===
-                            $client_settings.target_lili?.id}
+                        class:variant-glass-surface={name_record.id !== $client_settings.target_lili?.id}
+                        class:variant-ringed-success={name_record.id === $client_settings.target_lili?.id}
                         on:click={() => {
                             select_list(name_record);
                         }}
@@ -140,10 +135,7 @@
         </div>
     {/if}
     {#if $client_settings.show_current_list && !$client_status.show_list_selection}
-        <div
-            class="flex flex-col gap-2"
-            transition:slide={{ duration: 100, easing: quintOut, axis: 'y' }}
-        >
+        <div class="flex flex-col gap-2" transition:slide={{ duration: 100, easing: quintOut, axis: 'y' }}>
             {#if $current_lili !== null}
                 {#each $current_lili.links as link}
                     <LinkComponent {link} />

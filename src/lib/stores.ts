@@ -3,10 +3,7 @@ import type { AccountInfo, LiliOutput, NameRecord } from '$lib/api/openapi';
 import { localStorageStore } from '@skeletonlabs/skeleton';
 
 // Auth / Account
-export const account_info_store: Writable<AccountInfo | null> = localStorageStore(
-    'account_info',
-    null
-);
+export const account_info_store: Writable<AccountInfo | null> = localStorageStore('account_info', null);
 
 export enum AuthStatus {
     unknown,

@@ -1,7 +1,8 @@
 <script lang="ts">
     import {
         account_info_store,
-        auth_status, AuthStatus,
+        auth_status,
+        AuthStatus,
         current_lili,
         pinned_extension_page,
         pinned_lili_ids,
@@ -35,22 +36,23 @@
         tick();
 
         chrome.tabs.create({ url: `${WEBSITE_URL}/logout` });
-    }
+    };
 </script>
 
-<NewLinkLinkModal bind:show={show_new_linklink}/>
+<NewLinkLinkModal bind:show={show_new_linklink} />
 
 <div class="flex justify-between items-center gap-2 h-full w-full px-2">
-    <button class="btn variant-ringed hover:variant-ringed-primary rounded text-sm gap-1 w-36 h-10"
-            on:click={() => {show_new_linklink = true;}}
+    <button
+        class="btn variant-ringed hover:variant-ringed-primary rounded text-sm gap-1 w-36 h-10"
+        on:click={() => {
+            show_new_linklink = true;
+        }}
     >
         <i class="fas fa-square-plus"></i>
         <span>New LinkLink</span>
     </button>
     <div class="flex gap-2 items-center">
-        <button class="btn variant-ringed hover:variant-ringed-primary rounded text-sm gap-1 h-10"
-            on:click={logout}
-        >
+        <button class="btn variant-ringed hover:variant-ringed-primary rounded text-sm gap-1 h-10" on:click={logout}>
             <i class="fas fa-right-from-bracket"></i>
             Sign Out
         </button>
@@ -60,8 +62,9 @@
             width="w-11"
             border="border-4 border-surface-300-600-token hover:!border-primary-500"
             cursor="cursor-pointer"
-            on:click={() => {profile_options = !profile_options}}
+            on:click={() => {
+                profile_options = !profile_options;
+            }}
         />
     </div>
-
 </div>

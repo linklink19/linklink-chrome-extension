@@ -1,4 +1,3 @@
-
 <script lang="ts">
     import { LiliService, type Link } from '$lib/api/openapi';
     import { zero_uuid } from '$lib/uuid';
@@ -7,7 +6,7 @@
     import Modal from '$lib/components/modals/Modal.svelte';
     import { goto } from '$app/navigation';
 
-    let linklink_title: string = "New LinkLink";
+    let linklink_title: string = 'New LinkLink';
     let creating = false;
     export let show = false;
     let create_linklink = async () => {
@@ -26,16 +25,16 @@
                     order_in_list: idx,
                     url: tab.url ?? '',
                     name: tab.title ?? '',
-                    description: "",
+                    description: ''
                 };
             });
         }
         try {
-
-            let response = await LiliService.liliPost({ requestBody: {
+            let response = await LiliService.liliPost({
+                requestBody: {
                     id: zero_uuid,
                     name: linklink_title,
-                    description: "",
+                    description: '',
                     links: links,
                     public_access: false,
                     unlisted: false
@@ -45,13 +44,12 @@
             chrome.tabs.create({ url: `https://linklink.ink/lili/${response.id}` });
             // await goto(`/lili/?id=${response.id}`, { replaceState: true, invalidateAll: true });
         } catch (e) {
-            alert("Error creating LinkLink");
-        }
-        finally {
+            alert('Error creating LinkLink');
+        } finally {
             creating = false;
             show = false;
         }
-    }
+    };
     let add_all_tabs = false;
     let title_input_element: HTMLInputElement;
 
@@ -63,23 +61,27 @@
     }
 </script>
 
-
 <Modal bind:showModal={show}>
     <svelte:fragment slot="header">
         <p class="font-xl">Create Linklink</p>
     </svelte:fragment>
     <div class="flex flex-col flex-1 min-w-[400px] gap-4">
-        <input class="input cursor-pointer rounded-lg" placeholder="LinkLink Title..."
-               bind:value={linklink_title} use:catchEnter on:submit={create_linklink}
-               bind:this={title_input_element}
+        <input
+            class="input cursor-pointer rounded-lg"
+            placeholder="LinkLink Title..."
+            bind:value={linklink_title}
+            use:catchEnter
+            on:submit={create_linklink}
+            bind:this={title_input_element}
         />
-            <label class="flex gap-3 pl-2 items-center">
-                <input type="checkbox" class="checkbox" bind:checked={add_all_tabs}>
-                <span>Add all tabs in current window</span>
-            </label>
-        <button on:click={create_linklink} disabled={linklink_title.length === 0} class="btn variant-ghost hover:variant-glass-secondary rounded">Create</button>
+        <label class="flex gap-3 pl-2 items-center">
+            <input type="checkbox" class="checkbox" bind:checked={add_all_tabs} />
+            <span>Add all tabs in current window</span>
+        </label>
+        <button
+            on:click={create_linklink}
+            disabled={linklink_title.length === 0}
+            class="btn variant-ghost hover:variant-glass-secondary rounded">Create</button
+        >
     </div>
 </Modal>
-
-
-

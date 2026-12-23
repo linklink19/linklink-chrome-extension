@@ -4,4 +4,3 @@ chrome.runtime.onMessageExternal.addListener((request, sender, sendResponse) => 
         sendResponse({ success: true, message: 'Token has been received' });
     }
 });
-

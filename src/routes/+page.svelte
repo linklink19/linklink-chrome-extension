@@ -36,7 +36,6 @@
                     goto($pinned_extension_page);
                 }
             }
-
         } catch {
             console.log('error logging in');
             $account_info_store = null;
@@ -48,7 +47,6 @@
         // but for now it's ok, no custom re-login if unauthorized bs.
         // this would only break client side if someone leaves the extension open for >15 mins
         await check_login();
-
     });
 </script>
 

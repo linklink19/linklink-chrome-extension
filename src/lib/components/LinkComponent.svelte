@@ -84,9 +84,7 @@
     role="link"
     tabindex="0"
 >
-    <div
-        class="relative m-0 flex w-full min-w-0 items-center justify-between whitespace-nowrap gap-0.5"
-    >
+    <div class="relative m-0 flex w-full min-w-0 items-center justify-between whitespace-nowrap gap-0.5">
         <div class="w-full flex-col">
             <div class="flex h-12 w-full items-center">
                 <a
@@ -97,11 +95,7 @@
                     data-sveltekit-preload-data="off"
                 >
                     <!-- favicon -->
-                    <img
-                        class="h-5 w-5 select-none justify-self-start icon"
-                        src={favicon_src}
-                        alt="favicon"
-                    />
+                    <img class="h-5 w-5 select-none justify-self-start icon" src={favicon_src} alt="favicon" />
                     <!-- title -->
                     <div
                         title={link.url}
@@ -145,10 +139,7 @@
             </div>
         </div>
         <!-- Buttons - invisible if LINK row is being edited. -->
-        <div
-            class="absolute top-1/2 right-0 z-10 flex h-full -translate-y-1/2 transform"
-            class:hidden={link_edit_mode}
-        >
+        <div class="absolute top-1/2 right-0 z-10 flex h-full -translate-y-1/2 transform" class:hidden={link_edit_mode}>
             <div class="h-full w-full">
                 <!-- bg-surface-900" class:bg-surface-800={hovering} /> -->
                 <div class="flex h-full gap-3 rounded-r pr-4">
