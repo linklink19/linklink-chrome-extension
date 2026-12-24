@@ -18,10 +18,11 @@
     const address = $derived(page.url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''));
 </script>
 
-<div class="flex h-20 shrink-0 items-center gap-3">
+<div class="flex h-18 shrink-0 items-center gap-3">
     <Favicon url={page.url} />
-    <div class="flex min-w-0 grow flex-col gap-1">
-        <p class={['leading-snug wrap-anywhere', error ? 'line-clamp-1' : 'line-clamp-2']} title={page.name}>
+    <!-- From the top, so that an error with two lines does not move the title. -->
+    <div class="flex min-w-0 grow flex-col gap-1 self-start pt-3">
+        <p class="truncate" title={page.name}>
             {page.name ?? (address || 'Unknown page')}
         </p>
         {#if error}

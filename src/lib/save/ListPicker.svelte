@@ -19,8 +19,7 @@
         onselect: (target: MoveTarget) => void;
         /** The list where the link is. */
         list_added?: ListTarget | null;
-        /** Without it, the row of `list_added` has no button. */
-        onundo?: (() => void) | null;
+        onremove?: () => void;
         /** A list that LinkLink selected. It is the first row, because the user did not look for it. */
         list_id_first?: string | null;
         suggestion?: Suggestion | null;
@@ -33,7 +32,7 @@
         is_busy,
         onselect,
         list_added = null,
-        onundo = null,
+        onremove,
         list_id_first = null,
         suggestion = null,
         onrefuse
@@ -94,7 +93,7 @@
 
     function select({ id, name }: Option) {
         if (is_busy) return;
-        if (id !== null && id === list_added?.id) onundo?.();
+        if (id !== null && id === list_added?.id) onremove?.();
         else onselect(id === null ? { list_name: name } : { lili_id: id });
     }
 
@@ -120,7 +119,7 @@
 
 <!-- Looks like a button, but the complete row is the option that the keyboard and screen readers use. -->
 {#snippet row_button(text: string, has_spinner: boolean, class_extra: string)}
-    <span class={['btn-row w-20', class_extra]}>
+    <span class={['btn-row w-24', class_extra]}>
         {text}
         {#if has_spinner}<ButtonSpinner />{/if}
     </span>
@@ -137,11 +136,7 @@
         id="{id}-{index}"
         role="option"
         aria-selected={is_active}
-        class={[
-            'group row-inset',
-            is_active ? 'bg-base-300' : 'hover:bg-base-200',
-            !(is_added && !onundo) && 'cursor-pointer'
-        ]}
+        class={['group row-inset cursor-pointer', is_active ? 'bg-base-300' : 'hover:bg-base-200']}
         onpointerdown={(event) => event.preventDefault()}
         onmousedown={(event) => event.preventDefault()}
         onclick={(event) => {
@@ -170,9 +165,9 @@
             {/if}
         </span>
         {@render row_button(
-            is_added ? 'Undo' : list_added ? 'Move' : 'Add',
+            is_added ? 'Remove' : list_added ? 'Move' : 'Add',
             is_target,
-            `${is_active ? 'bg-neutral' : 'bg-base-200 group-hover:bg-base-300'} ${is_added && !onundo ? 'invisible' : ''}`
+            is_active ? 'bg-neutral' : 'bg-base-200 group-hover:bg-base-300'
         )}
     </li>
 {/snippet}
