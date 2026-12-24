@@ -1,7 +1,7 @@
 // Saves without the popup: a keyboard shortcut, and an entry in the right-click menu of a page or a link.
 import { account_load } from '$lib/account/account';
 import { api_configure } from '$lib/api_configure';
-import { background_save_clear, background_save_set } from '$lib/save/background_save';
+import { background_save_clear, background_save_set, save_view_want } from '$lib/save/background_save';
 import { type Page, page_can_be_saved, page_of_tab } from '$lib/save/page';
 import { page_save } from '$lib/save/page_save';
 
@@ -64,6 +64,7 @@ async function badge_set(text: string, color: string) {
 }
 
 async function popup_open() {
+    await save_view_want();
     // Chrome before 127 does not permit this. The badge then stays until the user opens the popup.
     await chrome.action.openPopup().catch((error) => console.warn(error));
 }

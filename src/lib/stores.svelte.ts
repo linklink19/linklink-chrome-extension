@@ -32,4 +32,6 @@ class LocalStorageStore<T> {
 /** The account of the last check. With it, the popup shows its content before the API answers. */
 export const account_info_store = new LocalStorageStore<AccountInfo | null>('account_info', null);
 export const user_lilis = new LocalStorageStore<LiliOutput[]>('user_lilis', []);
+/** The list that is open. If the popup closes with it, the next popup opens it again. */
+export const lili_id_open = new LocalStorageStore<string | null>('lili_id_open', null);
 export const pinned_lili_ids = new LocalStorageStore<string[]>('pinned_lili_ids', []);

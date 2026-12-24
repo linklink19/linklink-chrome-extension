@@ -1,8 +1,9 @@
 <!-- The popup: always 468 x 600 px, with the same header in each view. Only the content below it scrolls. -->
 <script lang="ts">
     import '../app.css';
+    import { goto } from '$app/navigation';
     import { page } from '$app/state';
-    import { onMount } from 'svelte';
+    import { onMount, untrack } from 'svelte';
     import { account_check, account_status } from '$lib/account/account_check.svelte';
     import Avatar from '$lib/account/Avatar.svelte';
     import LoginView from '$lib/account/LoginView.svelte';
@@ -11,21 +12,24 @@
     import { account_info_store } from '$lib/stores.svelte';
     import type { LayoutProps } from './$types';
 
-    let { children }: LayoutProps = $props();
+    let { data, children }: LayoutProps = $props();
 
     const account = $derived(account_info_store.value);
     const path = $derived(page.url.pathname.replace(/\/$|\/index\.html$/, ''));
-    const path_back = $derived(path === '/lili' || path === '/lists/new' ? '/lists' : '/');
+    const path_back = $derived(path === '/lists/new' ? '/lists' : '/');
+    let is_reopening = $state(untrack(() => data.lili_id_reopen !== null));
 
     onMount(() => {
         // The view that needs the account shows the error.
         account_check().catch(() => {});
+        if (is_reopening)
+            goto(`/lili?id=${data.lili_id_reopen}`, { replaceState: true }).finally(() => (is_reopening = false));
     });
 </script>
 
 <div class="flex h-[600px] w-[468px] flex-col overflow-hidden text-base-content">
     <header class="flex h-14 shrink-0 items-center justify-between bg-base-300 px-3">
-        {#if path === ''}
+        {#if path === '' || !account}
             <a
                 class="flex h-11 items-center rounded-field px-3 hover:bg-neutral"
                 href={WEBSITE_URL}
@@ -70,7 +74,9 @@
         {/if}
     </header>
     <main class="min-h-0 grow">
-        {#if account}
+        {#if is_reopening}
+            <!-- Empty for a moment, so that the save view does not flash. -->
+        {:else if account}
             {@render children()}
         {:else if account_status.is_checked}
             <LoginView />

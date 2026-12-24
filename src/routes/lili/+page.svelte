@@ -2,7 +2,7 @@
 <script lang="ts">
     import { goto } from '$app/navigation';
     import { onMount, untrack } from 'svelte';
-    import { BookmarkService, type LiliOutput, LiliService } from '$lib/api/openapi';
+    import { ApiError, BookmarkService, type LiliOutput, LiliService } from '$lib/api/openapi';
     import { error_text, with_time_limit } from '$lib/api_request';
     import { WEBSITE_URL } from '$lib/constants';
     import ButtonSpinner from '$lib/dialog/ButtonSpinner.svelte';
@@ -13,7 +13,7 @@
     import Menu from '$lib/menu/Menu.svelte';
     import type { MenuGroup } from '$lib/menu/menu';
     import { type Page, page_can_be_saved } from '$lib/save/page';
-    import { user_lilis } from '$lib/stores.svelte';
+    import { lili_id_open, user_lilis } from '$lib/stores.svelte';
     import type { PageProps } from './$types';
 
     let { data }: PageProps = $props();
@@ -37,11 +37,20 @@
         }
     }
 
-    onMount(() =>
+    onMount(() => {
+        lili_id_open.value = data.lili_id;
         attempt(async () => {
-            list = await with_time_limit(LiliService.liliIdGet({ id: data.lili_id }));
-        })
-    );
+            try {
+                list = await with_time_limit(LiliService.liliIdGet({ id: data.lili_id }));
+            } catch (reason) {
+                const is_gone = reason instanceof ApiError && [403, 404].includes(reason.status);
+                if (is_gone) lili_id_open.value = null;
+                throw reason;
+            }
+        });
+        // Runs when the user goes to a different view, but not when the popup closes.
+        return () => (lili_id_open.value = null);
+    });
 
     async function add(list: LiliOutput, pages: Page[]) {
         if (is_adding) return;
