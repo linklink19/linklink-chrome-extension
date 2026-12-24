@@ -7,6 +7,7 @@ import type { ListTarget } from './ListTarget';
 import type { Suggestion } from './Suggestion';
 export type LinkSaved = {
     link: Link;
+    link_is_new: boolean;
     list: ListTarget;
     suggestion: (Suggestion | null);
 };

@@ -24,7 +24,8 @@
 
     /** What the user can take back: the list where the link was, and the list that the move made. */
     interface Undo {
-        list_id: string;
+        /** Null is the inbox. */
+        list_id: string | null;
         list_new_id: string | null;
     }
 
@@ -43,13 +44,13 @@
 
     let { page_current, pages_of_window, pages_failed, background_save }: Props = $props();
 
-    const state_after_save = ({ link, list, suggestion, inbox_id, is_old }: PageSaved): SaveState => ({
+    const state_after_save = ({ link, list, suggestion, link_is_new }: PageSaved): SaveState => ({
         step: 'saved',
         link_id: link.id,
         list,
-        is_old,
+        is_old: !link_is_new,
         suggestion: list.is_inbox ? suggestion : null,
-        undo: list.is_inbox ? null : { list_id: inbox_id, list_new_id: null }
+        undo: list.is_inbox ? null : { list_id: null, list_new_id: null }
     });
 
     // The view shows one page from its start to its end, so later changes of the props do not matter.
@@ -69,7 +70,7 @@
     let action_main = $state<HTMLButtonElement>();
 
     let inbox_request: Promise<LiliOutput> | null = null;
-    let inbox = $state.raw<LiliOutput | null>(null);
+    let inbox_id = $state<string | null>(null);
 
     /** Checks the login first, because the request fails with tokens that are too old. */
     function inbox_load(): Promise<LiliOutput> {
@@ -78,7 +79,10 @@
                 if (account === null) throw new Error('Not logged in');
                 return inbox_get();
             })
-            .then((loaded) => (inbox = loaded))
+            .then((inbox) => {
+                inbox_id = inbox.id;
+                return inbox;
+            })
             .catch((error) => {
                 inbox_request = null;
                 throw error;
@@ -112,7 +116,9 @@
         if (save_state.step === 'saving') return;
         save_state = { step: 'saving' };
         try {
-            save_state = state_after_save(await page_save(page, inbox_load));
+            const saved = await page_save(page, account_check);
+            if (saved.list.is_inbox) inbox_id = saved.list.id;
+            save_state = state_after_save(saved);
         } catch (error) {
             save_state = { step: 'failed', error: error_text(error) };
         }
@@ -144,7 +150,7 @@
         is_moving = true;
         move_error = '';
         try {
-            const { list } = await links_move([before.link_id], { lili_id: list_id });
+            const { list } = await links_move([before.link_id], { lili_id: list_id ?? (await inbox_load()).id });
             save_state = { ...before, list, undo: null };
             if (list_new_id) await list_delete_if_empty(list_new_id);
         } catch (error) {
@@ -276,7 +282,7 @@
 
         <div class="flex shrink-0 flex-col border-t pt-2">
             {#if pages_failed_others.length > 0}
-                <SavesFailedRow pages={pages_failed_others} {inbox_load} ondone={focus_main} />
+                <SavesFailedRow pages={pages_failed_others} ondone={focus_main} />
             {/if}
             {#if pages_of_window.length > 1}
                 <a class="row-action" href="/tabs">
@@ -284,7 +290,7 @@
                     Save all {pages_of_window.length} tabs…
                 </a>
             {/if}
-            <a class={['row-action', !inbox && 'invisible']} href="{WEBSITE_URL}/lili/{inbox?.id}" target="_blank">
+            <a class={['row-action', !inbox_id && 'invisible']} href="{WEBSITE_URL}/lili/{inbox_id}" target="_blank">
                 <i class="fa-solid fa-inbox w-5 text-center" aria-hidden="true"></i>
                 <span class="grow">Open your inbox</span>
                 <i class="fa-solid fa-arrow-up-right-from-square text-base-content/70" aria-hidden="true"></i>

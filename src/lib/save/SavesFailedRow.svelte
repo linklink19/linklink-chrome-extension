@@ -1,6 +1,6 @@
 <!-- The pages that an earlier save could not send. The answer shows in the same row. -->
 <script lang="ts">
-    import type { LiliOutput } from '$lib/api/openapi';
+    import { account_check } from '$lib/account/account_check.svelte';
     import { error_text } from '$lib/api_request';
     import ButtonSpinner from '$lib/dialog/ButtonSpinner.svelte';
     import type { Page } from './page';
@@ -9,12 +9,11 @@
 
     interface Props {
         pages: Page[];
-        inbox_load: () => Promise<LiliOutput>;
         /** The buttons of the row go away, so the focus needs a new place. */
         ondone: () => void;
     }
 
-    let { pages, inbox_load, ondone }: Props = $props();
+    let { pages, ondone }: Props = $props();
 
     let step = $state<'waiting' | 'saving' | 'saved' | 'discarded'>('waiting');
     let error = $state('');
@@ -31,7 +30,7 @@
         step = 'saving';
         error = '';
         try {
-            for (const page of pages) await page_save(page, inbox_load);
+            for (const page of pages) await page_save(page, account_check);
             step = 'saved';
             ondone();
         } catch (reason) {

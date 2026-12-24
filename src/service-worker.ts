@@ -2,10 +2,8 @@
 import { account_load } from '$lib/account/account';
 import { api_configure } from '$lib/api_configure';
 import { background_save_clear, background_save_set } from '$lib/save/background_save';
-import { inbox_get } from '$lib/save/inbox_api';
 import { type Page, page_can_be_saved, page_of_tab } from '$lib/save/page';
 import { page_save } from '$lib/save/page_save';
-import { saves_failed_add } from '$lib/save/saves_failed';
 
 const BADGE_SECONDS = 6;
 const WEB_PAGES = ['http://*/*', 'https://*/*'];
@@ -47,9 +45,7 @@ async function save(page: Page) {
     }
     await badge_set('…', '#627182');
     try {
-        const account = await account_load();
-        if (account === null) throw new Error('Not logged in');
-        const saved = await page_save(page, inbox_get);
+        const saved = await page_save(page, account_load);
         await background_save_set(saved);
         await badge_set('✓', '#57de1e');
         const { isOnToolbar: is_badge_visible } = await chrome.action.getUserSettings();
@@ -57,7 +53,6 @@ async function save(page: Page) {
         else setTimeout(background_save_clear, BADGE_SECONDS * 1000);
     } catch (error) {
         console.warn(error);
-        await saves_failed_add(page);
         await badge_set('!', '#e15e83');
         await popup_open();
     }
