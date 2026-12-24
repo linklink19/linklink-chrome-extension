@@ -52,7 +52,7 @@
     <svelte:element
         this={tag}
         class={[
-            'flex min-h-11 items-center justify-between gap-4',
+            'flex min-h-11 items-center justify-between gap-6',
             tag === 'label' && '-m-2 cursor-pointer rounded-box p-2 hover:bg-base-200'
         ]}
     >
@@ -94,7 +94,7 @@
     {#if account}
         <section class="flex min-h-11 items-center gap-3 border-b pb-6" aria-label="Account">
             <Avatar {account} size="size-11" />
-            <div class="flex min-w-0 grow flex-col gap-1">
+            <div class="flex min-w-0 grow flex-col gap-1 pr-3">
                 <p class="truncate" title={account.name}>{account.name}</p>
                 <p class="truncate text-sm text-base-content/70" title={account.email}>{account.email}</p>
             </div>

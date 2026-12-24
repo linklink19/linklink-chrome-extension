@@ -44,8 +44,8 @@
 <div class="flex h-full flex-col gap-6 p-6 pb-3">
     <h1 class="text-xl font-bold">Save all {data.pages_of_window.length} tabs</h1>
     {#if list_id_saved}
-        <p role="status">
-            <i class="fa-solid fa-circle-check pr-1 text-success" aria-hidden="true"></i>
+        <p class="flex items-center gap-2" role="status">
+            <i class="fa-solid fa-circle-check text-success" aria-hidden="true"></i>
             {data.pages_of_window.length} tabs saved
         </p>
         <div class="flex gap-2">

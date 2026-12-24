@@ -20,8 +20,11 @@
 
 <div class="flex h-18 shrink-0 items-center gap-3">
     <Favicon url={page.url} />
-    <!-- From the top, so that an error with two lines does not move the title. -->
-    <div class="flex min-w-0 grow flex-col gap-1 self-start pt-3">
+    <!--
+        The letters go from the top edge of the button (40 px) to its bottom edge: from the top of the capital letters of
+        the title to the baseline of the address. From the top, so that an error with two lines does not move the title.
+    -->
+    <div class="flex min-w-0 grow flex-col gap-1.5 self-start pt-2.5 pr-3">
         <p class="truncate" title={page.name}>
             {page.name ?? (address || 'Unknown page')}
         </p>

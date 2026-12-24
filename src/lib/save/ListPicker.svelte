@@ -125,7 +125,7 @@
 </script>
 
 {#snippet remove_icon()}
-    <i class="fa-solid fa-circle-minus pr-1.5" aria-hidden="true"></i>
+    <i class="fa-solid fa-circle-minus pr-2" aria-hidden="true"></i>
 {/snippet}
 
 <!-- Looks like a button, but the complete row is the option that the keyboard and screen readers use. -->
@@ -166,7 +166,7 @@
             ]}
             aria-hidden="true"
         ></i>
-        <span class="min-w-0 grow truncate" title={option.name}>{option.name}</span>
+        <span class="mr-3 min-w-0 grow truncate" title={option.name}>{option.name}</span>
         <span class={['shrink-0 text-sm', !is_added && 'text-base-content/70']}>
             {#if is_added}
                 Added
@@ -233,7 +233,7 @@
                     class={['fa-solid w-5 shrink-0 text-center', lili_id === null ? 'fa-plus' : 'fa-list']}
                     aria-hidden="true"
                 ></i>
-                <span class="flex min-w-0 grow flex-col">
+                <span class="mr-3 flex min-w-0 grow flex-col">
                     <span class="truncate leading-5" title={list_name}>{list_name}</span>
                     <span class="text-xs leading-4 text-base-content/70">
                         {lili_id === null ? 'Suggested new list' : 'Suggested'}
@@ -266,7 +266,7 @@
             {@const { id, name } = automatic_shown}
             <div class="row-inset bg-base-200">
                 <i class="fa-solid fa-circle-check w-5 shrink-0 text-center text-success" aria-hidden="true"></i>
-                <span class="flex min-w-0 grow flex-col">
+                <span class="mr-3 flex min-w-0 grow flex-col">
                     <span class="truncate leading-5" title={name}>{name}</span>
                     <span class="text-xs leading-4 text-base-content/70">Added automatically</span>
                 </span>

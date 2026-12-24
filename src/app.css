@@ -80,7 +80,7 @@ body {
 
 /* daisyUI components with the sizes and colors of LinkLink. */
 @utility btn {
-    @apply relative h-auto min-h-11 px-5 py-2 text-base font-normal;
+    @apply relative h-auto min-h-11 gap-2 px-5 py-2 text-base font-normal;
 
     &:focus-visible {
         outline: 2px solid var(--color-base-content);
