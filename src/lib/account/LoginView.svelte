@@ -1,0 +1,35 @@
+<!-- Also for the first start without a connection: then the check failed, and there is no account to show. -->
+<script lang="ts">
+    import { onMount } from 'svelte';
+    import { error_text } from '$lib/api_request';
+    import ErrorText from '$lib/dialog/ErrorText.svelte';
+    import { WEBSITE_URL } from '$lib/constants';
+    import { account_check } from './account_check.svelte';
+
+    let error = $state('');
+
+    const check = async () => {
+        error = '';
+        await account_check().catch((reason) => (error = error_text(reason)));
+    };
+
+    onMount(check);
+</script>
+
+<div class="flex h-full flex-col items-start gap-6 p-6">
+    {#if error}
+        <h1 class="text-xl font-bold">LinkLink does not answer</h1>
+        <ErrorText text={error} />
+        <button type="button" class="btn btn-main" onclick={check}>Try again</button>
+    {:else}
+        <h1 class="text-xl font-bold">Log in to save pages</h1>
+        <p class="leading-relaxed text-base-content/70">
+            LinkLink saves the page that you see with one click. Your links go to your inbox, and from there to your
+            lists.
+        </p>
+        <div class="flex gap-2">
+            <a class="btn btn-main" href="{WEBSITE_URL}/login" target="_blank">Log in on linklink.ink</a>
+            <a class="btn btn-ghost" href={WEBSITE_URL} target="_blank">See the website</a>
+        </div>
+    {/if}
+</div>

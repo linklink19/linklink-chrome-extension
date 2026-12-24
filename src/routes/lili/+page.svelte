@@ -1,183 +1,172 @@
+<!-- One list: its links, and the actions for all of them. -->
 <script lang="ts">
-    // get from query param
-    import LinkComponent from '$lib/components/LinkComponent.svelte';
-    import { current_tab, pinned_extension_page } from '$lib/stores.svelte';
-    import { BookmarkService, type LiliOutput, LiliService, LinkService } from '$lib/api/openapi';
+    import { goto } from '$app/navigation';
     import { onMount, untrack } from 'svelte';
+    import { BookmarkService, type LiliOutput, LiliService } from '$lib/api/openapi';
+    import { error_text, with_time_limit } from '$lib/api_request';
     import { WEBSITE_URL } from '$lib/constants';
-    import DeleteLiliModal from '$lib/components/modals/DeleteLiliModal.svelte';
-    import { zero_uuid } from '$lib/uuid';
-    import { add_all_tabs, has_all_tabs } from '$lib/api_helpers';
-    import { reset_to_home } from '$lib/api/navigation';
+    import ButtonSpinner from '$lib/dialog/ButtonSpinner.svelte';
+    import ConfirmDialog from '$lib/dialog/ConfirmDialog.svelte';
+    import ErrorText from '$lib/dialog/ErrorText.svelte';
+    import LinkRow from '$lib/lists/LinkRow.svelte';
+    import { list_has_page, pages_add } from '$lib/lists/lists';
+    import Menu from '$lib/menu/Menu.svelte';
+    import type { MenuGroup } from '$lib/menu/menu';
+    import { type Page, page_can_be_saved } from '$lib/save/page';
+    import { user_lilis } from '$lib/stores.svelte';
     import type { PageProps } from './$types';
 
     let { data }: PageProps = $props();
 
     // Starts with the stored list. `onMount` gets the current one.
-    let lili = $state<LiliOutput | undefined>(untrack(() => data.lili));
-    let show_delete_modal = $state(false);
-    const is_already_added = $derived(lili?.links.some((link) => link.url === current_tab.value?.url) === true);
+    let list = $state<LiliOutput | undefined>(untrack(() => user_lilis.value.find(({ id }) => id === data.lili_id)));
+    let error = $state('');
+    let is_adding = $state(false);
+    let is_deleting = $state(false);
 
-    const can_edit = $derived(lili?.permissions?.includes('edit') === true);
+    const can_edit = $derived(list?.permissions.includes('edit') === true);
+    const has_page = $derived(list !== undefined && list_has_page(list, data.page_current));
+    const pages_missing = $derived(data.pages_of_window.filter((page) => list && !list_has_page(list, page)));
 
-    onMount(async () => {
-        if (lili === undefined) {
-            // The pinned list does not exist any more. Without the reset, the home page leads back here.
-            reset_to_home();
-            return;
-        }
-        pinned_extension_page.value = `lili/?id=${lili.id}`;
-        lili = await LiliService.liliIdGet({ id: lili.id }); // refresh
-    });
-
-    const toggle_bookmark = async (lili: LiliOutput) => {
+    async function attempt(action: () => Promise<void>) {
+        error = '';
         try {
-            const n_bookmarks = await BookmarkService.bookmarkPost({ liliId: lili.id, bookmark: !lili.bookmarked });
-            lili.bookmarked = !lili.bookmarked;
-            lili.n_bookmarks = n_bookmarks;
-        } catch (error) {
-            console.error(error);
+            await action();
+        } catch (reason) {
+            error = error_text(reason);
         }
-    };
+    }
 
-    const open_links_as_tabs = async (lili: LiliOutput) => {
-        const urls = lili.links.filter((link) => !link.is_section).map((link) => link.url ?? '');
-        await chrome.windows.create({ url: urls });
-    };
+    onMount(() =>
+        attempt(async () => {
+            list = await with_time_limit(LiliService.liliIdGet({ id: data.lili_id }));
+        })
+    );
 
-    const remove_link = (link_id: string) => {
-        if (lili) lili.links = lili.links.filter((link) => link.id !== link_id);
-    };
+    async function add(list: LiliOutput, pages: Page[]) {
+        if (is_adding) return;
+        is_adding = true;
+        await attempt(async () => {
+            list.links = [...(await pages_add(list.id, pages)), ...list.links];
+        });
+        is_adding = false;
+    }
 
-    async function add_link_to_lili(lili: LiliOutput) {
-        try {
-            const new_links = await LinkService.linkPost({
-                liliId: lili.id,
-                requestBody: [
+    const bookmark_toggle = (list: LiliOutput) =>
+        attempt(async () => {
+            const bookmark = !list.bookmarked;
+            list.n_bookmarks = await with_time_limit(BookmarkService.bookmarkPost({ liliId: list.id, bookmark }));
+            list.bookmarked = bookmark;
+        });
+
+    async function links_open(list: LiliOutput) {
+        const urls = list.links.flatMap(({ is_section, url }) => (is_section || !url ? [] : [url]));
+        if (urls.length > 0) await chrome.windows.create({ url: urls });
+    }
+
+    async function list_delete(list: LiliOutput) {
+        await with_time_limit(LiliService.liliIdDelete({ id: list.id }));
+        user_lilis.value = user_lilis.value.filter(({ id }) => id !== list.id);
+        await goto('/lists');
+    }
+
+    function groups_of(list: LiliOutput): MenuGroup[] {
+        const groups: MenuGroup[] = [
+            {
+                items: [
                     {
-                        id: zero_uuid,
-                        lili_id: lili.id,
-                        order_in_list: 0,
-                        url: current_tab.value?.url ?? '',
-                        name: current_tab.value?.title ?? '',
-                        description: ''
+                        label: 'Open on linklink.ink',
+                        icon: 'fa-solid fa-arrow-up-right-from-square',
+                        onselect: () => chrome.tabs.create({ url: `${WEBSITE_URL}/lili/${list.id}` })
+                    },
+                    {
+                        label: 'Open all links in tabs',
+                        icon: 'fa-solid fa-window-restore',
+                        onselect: () => links_open(list)
+                    },
+                    {
+                        label: list.bookmarked ? 'Remove bookmark' : 'Bookmark',
+                        icon: list.bookmarked ? 'fa-solid fa-bookmark' : 'fa-regular fa-bookmark',
+                        onselect: () => bookmark_toggle(list)
+                    }
+                ]
+            }
+        ];
+        if (can_edit) {
+            const is_disabled = pages_missing.length === 0;
+            groups[0].items.push({
+                label: 'Save all tabs here',
+                icon: 'fa-solid fa-layer-group',
+                hint: is_disabled ? 'All tabs are in the list' : `${pages_missing.length} are not in the list`,
+                is_disabled,
+                onselect: () => add(list, pages_missing)
+            });
+        }
+        // The API lets only the owner delete a list.
+        if (list.permissions.includes('owner')) {
+            groups.push({
+                items: [
+                    {
+                        label: 'Delete list…',
+                        icon: 'fa-solid fa-trash',
+                        is_destructive: true,
+                        onselect: () => (is_deleting = true)
                     }
                 ]
             });
-            lili.links = [...new_links, ...lili.links]; // technically order is broken here.
-        } catch {
-            alert('Error saving link');
         }
+        return groups;
     }
 </script>
 
-{#if lili !== undefined}
-    <DeleteLiliModal bind:show={show_delete_modal} {lili} />
-    <div class="flex max-h-[555px] flex-col gap-2 overflow-x-hidden overflow-y-auto pr-2 pl-4">
-        <div class="grid grid-cols-6 gap-4 py-2.5">
-            <div class="tooltip tooltip-bottom size-14" data-tip="Back">
-                <a
-                    class="btn-title text-3xl hover:text-4xl hover:text-[#08FAF5]"
-                    href="/"
-                    onclick={() => (pinned_extension_page.value = null)}
-                    aria-label="Back"
-                >
-                    <i class="fas fa-caret-left"></i>
-                </a>
-            </div>
-            <div class="tooltip tooltip-bottom size-14" data-tip="Delete LinkLink">
-                <button
-                    onclick={() => (show_delete_modal = true)}
-                    class="btn-title hover:text-2xl hover:text-red-500"
-                    aria-label="Delete LinkLink"
-                >
-                    <i class="fas fa-trash"></i>
-                </button>
-            </div>
-            <div class="tooltip tooltip-bottom size-14" data-tip="Open LinkLink As Tabs">
-                <button
-                    onclick={() => open_links_as_tabs(lili!)}
-                    class="btn-title hover:text-2xl hover:text-[#08FAF5]"
-                    aria-label="Open LinkLink As Tabs"
-                >
-                    <i class="fa-regular fa-share-from-square"></i>
-                </button>
-            </div>
-            <div class="tooltip tooltip-bottom size-14" data-tip="Toggle Bookmark">
-                <button
-                    onclick={() => toggle_bookmark(lili!)}
-                    class={['btn-title hover:text-2xl hover:text-[#08FAF5]', lili.bookmarked && 'text-[#08FAF5]']}
-                    aria-label="Toggle Bookmark"
-                >
-                    <i class={[lili.bookmarked ? 'fas' : 'far', 'fa-bookmark']}></i>
-                </button>
-            </div>
-            {#if has_all_tabs(lili)}
-                <div class="tooltip tooltip-bottom size-14" data-tip="Already Added Tabs">
-                    <button class="btn-title text-[#7DE95E]" disabled aria-label="Already Added Tabs">
-                        <i class="fas fa-check-double"></i>
-                    </button>
-                </div>
-            {:else}
-                <div class="tooltip tooltip-bottom size-14" data-tip="Add All Tabs">
-                    <button
-                        class="btn-title hover:text-[#08FAF5]"
-                        onclick={() => add_all_tabs(lili!)}
-                        aria-label="Add All Tabs"
-                    >
-                        <i class="fas fa-list-check"></i>
-                    </button>
-                </div>
-            {/if}
-
-            {#if !is_already_added}
-                <div class="tooltip tooltip-bottom size-14" data-tip="Add Current Tab">
-                    <button
-                        onclick={() => add_link_to_lili(lili!)}
-                        class="btn-title hover:text-2xl hover:text-[#08FAF5]"
-                        aria-label="Add Current Tab"
-                    >
-                        <i class="fas fa-square-plus"></i>
-                    </button>
-                </div>
-            {:else}
-                <div class="tooltip tooltip-bottom size-14" data-tip="Already Added">
-                    <button class="btn-title text-[#7DE95E]" disabled aria-label="Already Added">
-                        <i class="fas fa-check"></i>
-                    </button>
-                </div>
-            {/if}
+<div class="flex h-full flex-col gap-2 p-6 pb-0">
+    {#if list}
+        {@const shown = list}
+        <ConfirmDialog
+            bind:is_open={is_deleting}
+            title="Delete the list “{shown.name}”?"
+            text="This also deletes its links ({shown.links.length}). You cannot undo it."
+            action="Delete list"
+            onconfirm={() => list_delete(shown)}
+        />
+        <div class="flex h-7 items-center justify-between gap-3">
+            <h1 class="truncate text-xl font-bold" title={shown.name}>{shown.name}</h1>
+            <Menu label="Actions for this list" groups={groups_of(shown)} class="btn-ghost size-11" />
         </div>
-        <div class="group relative flex justify-center gap-4 rounded px-2 align-middle">
+        <p class="line-clamp-2 shrink-0 text-sm text-base-content/70 empty:hidden" title={shown.description}>
+            {shown.description}
+        </p>
+        {#if can_edit && page_can_be_saved(data.page_current)}
             <button
-                onclick={() => chrome.tabs.create({ url: `${WEBSITE_URL}/lili/${lili!.id}` })}
-                class="relative flex-1 overflow-hidden rounded-lg border border-transparent p-2.5 text-center hover:border-white"
+                type="button"
+                class="btn mt-2 w-full shrink-0 aria-disabled:bg-transparent aria-disabled:text-base-content"
+                aria-disabled={has_page}
+                onclick={() => !has_page && add(shown, [data.page_current])}
             >
-                <div
-                    class="block content-center justify-items-center overflow-hidden text-3xl text-ellipsis whitespace-nowrap group-hover:underline"
-                    title={lili.name}
-                >
-                    <span>{lili.name}</span>
-                    <i class="fas fa-up-right-from-square -translate-y-1 pr-3 text-xl group-hover:scale-110"></i>
-                </div>
+                <i class={['fa-solid', has_page ? 'fa-check text-success' : 'fa-plus']} aria-hidden="true"></i>
+                {has_page ? 'This page is in the list' : 'Save this page here'}
+                {#if is_adding}<ButtonSpinner />{/if}
             </button>
-            <span class="absolute -bottom-6 hidden rounded bg-base-200 p-1 text-xs group-hover:block">
-                linklink.ink/lili/{lili.id}
-            </span>
-        </div>
-        {#if lili.description !== ''}
-            <div class="px-2 py-2 text-center text-sm font-light">
-                <span>{lili.description}</span>
-            </div>
         {/if}
-        <div class="flex flex-col gap-2 overflow-x-clip py-2.5">
-            {#each lili.links as link, index (link.id)}
+        <ErrorText text={error} />
+        <div class="relative -mx-3 min-h-0 grow overflow-y-scroll pb-4">
+            {#each shown.links as link, index (link.id)}
                 {#if link.is_section}
-                    <h1 class="pt-4 pb-2">{link.name}</h1>
+                    <h2 class="px-3 pt-4 pb-1 font-bold wrap-anywhere">{link.name}</h2>
                 {:else}
-                    <LinkComponent bind:link={lili.links[index]} {can_edit} ondelete={() => remove_link(link.id)} />
+                    <LinkRow
+                        {link}
+                        {can_edit}
+                        onsave={(changed) => (shown.links[index] = changed)}
+                        ondelete={() => (shown.links = shown.links.filter(({ id }) => id !== link.id))}
+                    />
                 {/if}
+            {:else}
+                <p class="px-3 text-sm text-base-content/70">This list has no links yet.</p>
             {/each}
         </div>
-    </div>
-{/if}
+    {:else if error}
+        <h1 class="text-xl font-bold">List</h1>
+        <ErrorText text={error} />
+    {/if}
+</div>

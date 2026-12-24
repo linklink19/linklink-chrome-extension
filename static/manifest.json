@@ -13,7 +13,8 @@
   ],
   "permissions": [
     "storage",
-    "tabs"
+    "tabs",
+    "contextMenus"
   ],
   "background": {
     "service_worker": "service-worker.js"
@@ -23,5 +24,13 @@
     "32": "favicon_32.png",
     "48": "favicon_48.png",
     "128": "favicon_128.png"
+  },
+  "commands": {
+    "save_page": {
+      "suggested_key": {
+        "default": "Alt+Shift+S"
+      },
+      "description": "Save this page to your inbox"
+    }
   }
 }

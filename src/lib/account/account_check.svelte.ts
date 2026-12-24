@@ -1,0 +1,33 @@
+import { account_info_store, user_lilis } from '$lib/stores.svelte';
+import type { AccountInfo } from '$lib/api/openapi';
+import { saves_failed_clear } from '$lib/save/saves_failed';
+import { account_load } from './account';
+
+let check: Promise<AccountInfo | null> | null = null;
+let is_done = $state(false);
+
+export const account_status = {
+    /** True after the first answer, also when it was an error. */
+    get is_checked() {
+        return is_done;
+    }
+};
+
+/** Checks the login one time for each opening of the popup. After an error, the next call checks again. */
+export function account_check(): Promise<AccountInfo | null> {
+    check ??= account_load()
+        .then((account) => (account_info_store.value = account))
+        .catch((error) => {
+            check = null;
+            throw error;
+        })
+        .finally(() => (is_done = true));
+    return check;
+}
+
+/** Removes what belongs to the account. The website ends the session itself. */
+export async function account_forget() {
+    account_info_store.value = null;
+    user_lilis.value = [];
+    await saves_failed_clear();
+}
