@@ -1,6 +1,6 @@
 <!-- The page that is saved. The height is fixed, so that a long title does not move the buttons. -->
 <script lang="ts">
-    import { favicon_src } from '$lib/favicon';
+    import Favicon from '$lib/components/Favicon.svelte';
     import type { Page } from './page';
 
     let { page }: { page: Page } = $props();
@@ -10,7 +10,7 @@
 </script>
 
 <div class="flex h-18 shrink-0 gap-3">
-    <img class="mt-0.5 size-5 shrink-0" src={favicon_src(page.url)} alt="" />
+    <div class="mt-0.5"><Favicon url={page.url} /></div>
     <div class="flex min-w-0 flex-col gap-1">
         <p class="line-clamp-2 leading-snug wrap-anywhere" title={page.name}>{page.name ?? address}</p>
         <p class="truncate text-sm text-base-content/70" title={page.url}>{address}</p>

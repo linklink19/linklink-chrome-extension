@@ -5,7 +5,7 @@
     import ButtonSpinner from '$lib/dialog/ButtonSpinner.svelte';
     import ConfirmDialog from '$lib/dialog/ConfirmDialog.svelte';
     import ErrorText from '$lib/dialog/ErrorText.svelte';
-    import { favicon_src } from '$lib/favicon';
+    import Favicon from '$lib/components/Favicon.svelte';
 
     interface Props {
         link: Link;
@@ -131,7 +131,7 @@
             title={link.url}
             data-sveltekit-preload-data="off"
         >
-            <img class="size-5 shrink-0" src={favicon_src(link.url)} alt="" />
+            <Favicon url={link.url} />
             <span class="flex min-w-0 flex-col">
                 <span class="truncate">{text}</span>
                 {#if link.description}
