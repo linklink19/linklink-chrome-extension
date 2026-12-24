@@ -41,8 +41,8 @@
     }
 </script>
 
-<li class="flex min-h-14 items-center rounded-field hover:bg-base-200">
-    <a class="flex min-w-0 grow flex-col rounded-field px-3 py-2" href="/lili?id={list.id}">
+<li class="flex min-h-14 items-center rounded-box pr-2 hover:bg-base-200">
+    <a class="flex min-w-0 grow flex-col rounded-field px-2 py-2" href="/lili?id={list.id}">
         <span class="truncate" title={list.name}>{list.name}</span>
         <span class="flex items-center gap-2 text-sm text-base-content/70">
             <i
@@ -55,7 +55,7 @@
     </a>
     <button
         type="button"
-        class="size-11 shrink-0 rounded-field hover:bg-base-300"
+        class="size-10 shrink-0 rounded-selector hover:bg-base-300"
         aria-label="Pin {list.name}"
         aria-pressed={is_pinned}
         title={is_pinned ? 'Unpin' : 'Pin to the top'}
@@ -65,7 +65,7 @@
     </button>
     <button
         type="button"
-        class={['size-11 shrink-0 rounded-field', !has_page && 'hover:bg-base-300', !can_add && 'invisible']}
+        class={['size-10 shrink-0 rounded-selector', !has_page && 'hover:bg-base-300', !can_add && 'invisible']}
         aria-label={has_page ? `This page is in ${list.name}` : `Save this page in ${list.name}`}
         aria-disabled={has_page}
         title={has_page ? 'This page is in the list' : 'Save this page here'}

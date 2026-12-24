@@ -1,18 +1,34 @@
-<!-- The page that is saved. The height is fixed, so that a long title does not move the buttons. -->
+<!-- The page that is saved, with its button. The height is fixed, so that nothing below it moves. -->
 <script lang="ts">
+    import type { Snippet } from 'svelte';
     import Favicon from '$lib/components/Favicon.svelte';
+    import ErrorText from '$lib/dialog/ErrorText.svelte';
     import type { Page } from './page';
 
-    let { page }: { page: Page } = $props();
+    interface Props {
+        page: Page;
+        /** Takes the place of the address. */
+        error?: string;
+        action?: Snippet;
+    }
+
+    let { page, error = '', action }: Props = $props();
 
     // The scheme says nothing to the user. The full address is in the tooltip.
     const address = $derived(page.url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''));
 </script>
 
-<div class="flex h-18 shrink-0 gap-3">
-    <div class="mt-0.5"><Favicon url={page.url} /></div>
-    <div class="flex min-w-0 flex-col gap-1">
-        <p class="line-clamp-2 leading-snug wrap-anywhere" title={page.name}>{page.name ?? address}</p>
-        <p class="truncate text-sm text-base-content/70" title={page.url}>{address}</p>
+<div class="flex h-20 shrink-0 items-center gap-3">
+    <Favicon url={page.url} />
+    <div class="flex min-w-0 grow flex-col gap-1">
+        <p class={['leading-snug wrap-anywhere', error ? 'line-clamp-1' : 'line-clamp-2']} title={page.name}>
+            {page.name ?? address}
+        </p>
+        {#if error}
+            <ErrorText text={error} />
+        {:else}
+            <p class="truncate text-sm text-base-content/70" title={page.url}>{address}</p>
+        {/if}
     </div>
+    {@render action?.()}
 </div>

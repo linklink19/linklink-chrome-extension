@@ -158,10 +158,10 @@
             </button>
         {/if}
         <ErrorText text={error} />
-        <div class="relative -mx-3 min-h-0 grow overflow-y-scroll pb-4">
+        <div class="relative -mx-2 min-h-0 grow overflow-y-scroll pb-4">
             {#each shown.links as link, index (link.id)}
                 {#if link.is_section}
-                    <h2 class="px-3 pt-4 pb-1 font-bold wrap-anywhere">{link.name}</h2>
+                    <h2 class="px-2 pt-4 pb-1 font-bold wrap-anywhere">{link.name}</h2>
                 {:else}
                     <LinkRow
                         {link}
@@ -171,7 +171,7 @@
                     />
                 {/if}
             {:else}
-                <p class="px-3 text-sm text-base-content/70">This list has no links yet.</p>
+                <p class="px-2 text-sm text-base-content/70">This list has no links yet.</p>
             {/each}
         </div>
     {:else if error}

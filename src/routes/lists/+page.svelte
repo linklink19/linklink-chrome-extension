@@ -50,7 +50,7 @@
         />
     </label>
     <ErrorText text={error} />
-    <div class="relative -mx-3 min-h-0 grow overflow-y-scroll pb-4">
+    <div class="relative -mx-2 min-h-0 grow overflow-y-scroll pb-4">
         {#if lists.length > 0}
             <ul>
                 {#each lists as list (list.id)}
@@ -58,17 +58,17 @@
                 {/each}
             </ul>
             {#if user_lilis.value.length >= LISTS_MAX}
-                <p class="px-3 py-2 text-sm text-base-content/70">
+                <p class="px-2 py-2 text-sm text-base-content/70">
                     These are {LISTS_MAX} of your lists. The website shows all of them.
                 </p>
             {/if}
         {:else if query.trim() !== ''}
-            <div class="flex flex-col items-start gap-3 px-3">
+            <div class="flex flex-col items-start gap-3 px-2">
                 <p class="text-sm text-base-content/70">No list has this name.</p>
                 <button type="button" class="btn" onclick={() => (query = '')}>Show all lists</button>
             </div>
         {:else if is_loaded && !error}
-            <p class="px-3 text-sm text-base-content/70">
+            <p class="px-2 text-sm text-base-content/70">
                 You have no lists yet. Make one to sort the links of your inbox.
             </p>
         {/if}

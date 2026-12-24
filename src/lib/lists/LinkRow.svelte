@@ -84,7 +84,7 @@
 </script>
 
 {#if draft}
-    <form class="mx-3 flex flex-col gap-2 rounded-box bg-base-200 px-4 py-3" novalidate onsubmit={save}>
+    <form class="mx-2 flex flex-col gap-2 rounded-box bg-base-200 px-4 py-3" novalidate onsubmit={save}>
         <label class="flex flex-col gap-1 text-sm">
             Title
             <input
@@ -123,9 +123,9 @@
     </form>
 {:else}
     <!-- The buttons keep their space, so that nothing moves on hover. -->
-    <div class="group flex min-h-11 items-center rounded-field hover:bg-base-200">
+    <div class="group flex min-h-12 items-center rounded-box pr-2 hover:bg-base-200">
         <a
-            class="flex min-w-0 grow items-center gap-3 rounded-field px-3 py-2"
+            class="flex min-w-0 grow items-center gap-3 rounded-field px-2 py-2"
             href={link.url}
             target="_blank"
             title={link.url}
@@ -144,7 +144,7 @@
         {#if can_edit}
             <button
                 type="button"
-                class="size-9 shrink-0 rounded-field text-error opacity-0 group-hover:opacity-100 hover:bg-base-300 focus-visible:opacity-100"
+                class="size-8 shrink-0 rounded-selector text-error opacity-0 group-hover:opacity-100 hover:bg-base-300 focus-visible:opacity-100"
                 aria-label="Delete {text}"
                 title="Delete link"
                 onclick={() => (is_deleting = true)}
@@ -154,7 +154,7 @@
             <button
                 bind:this={edit_button}
                 type="button"
-                class="size-9 shrink-0 rounded-field opacity-0 group-hover:opacity-100 hover:bg-base-300 focus-visible:opacity-100"
+                class="size-8 shrink-0 rounded-selector opacity-0 group-hover:opacity-100 hover:bg-base-300 focus-visible:opacity-100"
                 aria-label="Edit {text}"
                 title="Edit link"
                 onclick={edit}
@@ -164,7 +164,7 @@
         {/if}
         <button
             type="button"
-            class="size-9 shrink-0 rounded-field hover:bg-base-300"
+            class="size-8 shrink-0 rounded-selector hover:bg-base-300"
             aria-label="Copy the address of {text}"
             title={is_copied ? 'Copied' : 'Copy address'}
             onclick={copy}

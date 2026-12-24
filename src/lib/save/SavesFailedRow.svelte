@@ -46,7 +46,7 @@
     }
 </script>
 
-<div class="flex min-h-11 items-center gap-3 pl-3 text-sm">
+<div class="flex min-h-12 items-center gap-3 text-sm">
     <i
         class={[
             'fa-solid w-5 shrink-0 text-center',
@@ -55,9 +55,9 @@
         aria-hidden="true"
     ></i>
     <p class="min-w-0 grow" role="status" title={pages.map((page) => page.name ?? page.url).join('\n')}>{text}</p>
-    <div class={['flex shrink-0', (step === 'saved' || step === 'discarded') && 'invisible']}>
-        <button type="button" class="btn px-4 text-sm btn-ghost" onclick={discard}>Discard</button>
-        <button type="button" class="btn px-5 text-sm" onclick={save}>
+    <div class={['flex shrink-0 gap-2', (step === 'saved' || step === 'discarded') && 'invisible']}>
+        <button type="button" class="btn-row px-4" onclick={discard}>Discard</button>
+        <button type="button" class="btn-row bg-base-200 px-5" onclick={save}>
             Save now
             {#if step === 'saving'}<ButtonSpinner />{/if}
         </button>

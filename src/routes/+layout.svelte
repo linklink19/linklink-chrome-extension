@@ -1,4 +1,4 @@
-<!-- The popup: always 468 x 600 px, with the same header in each view. Only the content below it scrolls. -->
+<!-- The popup: always 560 x 600 px, with the same header in each view. Only the content below it scrolls. -->
 <script lang="ts">
     import '../app.css';
     import { goto } from '$app/navigation';
@@ -27,11 +27,11 @@
     });
 </script>
 
-<div class="flex h-[600px] w-[468px] flex-col overflow-hidden text-base-content">
-    <header class="flex h-14 shrink-0 items-center justify-between bg-base-300 px-3">
+<div class="flex h-[600px] w-[560px] flex-col overflow-hidden text-base-content">
+    <header class="flex h-14 shrink-0 items-center justify-between bg-base-300 px-2">
         {#if path === '' || !account}
             <a
-                class="flex h-11 items-center rounded-field px-3 hover:bg-neutral"
+                class="flex h-10 items-center rounded-field px-4 hover:bg-neutral"
                 href={WEBSITE_URL}
                 target="_blank"
                 title="Open {WEBSITE_NAME}"
@@ -40,7 +40,7 @@
                 <Logo3 />
             </a>
         {:else}
-            <a class="flex h-11 items-center gap-2 rounded-field px-3 hover:bg-neutral" href={path_back}>
+            <a class="flex h-10 items-center gap-2 rounded-field px-4 hover:bg-neutral" href={path_back}>
                 <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
                 {path_back === '/' ? 'Save page' : 'Your lists'}
             </a>
@@ -49,7 +49,7 @@
             <nav class="flex items-center gap-1" aria-label="Main">
                 <a
                     class={[
-                        'flex h-11 items-center gap-2 rounded-field px-3 hover:bg-neutral',
+                        'flex h-10 items-center gap-2 rounded-field px-3 hover:bg-neutral',
                         path === '/lists' && 'bg-neutral'
                     ]}
                     href="/lists"
@@ -60,7 +60,7 @@
                 </a>
                 <a
                     class={[
-                        'flex size-11 items-center justify-center rounded-field hover:bg-neutral',
+                        'flex size-10 items-center justify-center rounded-field hover:bg-neutral',
                         path === '/settings' && 'bg-neutral'
                     ]}
                     href="/settings"
