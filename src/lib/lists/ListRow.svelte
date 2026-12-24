@@ -2,8 +2,9 @@
     import type { LiliOutput } from '$lib/api/openapi';
     import { error_text } from '$lib/api_request';
     import { type Page, page_can_be_saved } from '$lib/save/page';
-    import { pinned_lili_ids, user_lilis } from '$lib/stores.svelte';
+    import { inbox_store, pinned_lili_ids } from '$lib/stores.svelte';
     import { list_has_page, pages_add } from './lists';
+    import { stored_links_move } from './stored_lists';
 
     interface Props {
         list: LiliOutput;
@@ -15,6 +16,7 @@
     let { list, page, onerror }: Props = $props();
 
     const has_page = $derived(list_has_page(list, page));
+    const is_inbox = $derived(list.id === inbox_store.value?.id);
     const is_pinned = $derived(pinned_lili_ids.value.includes(list.id));
     const can_add = $derived(page_can_be_saved(page) && list.permissions.includes('edit'));
     let is_busy = $state(false);
@@ -29,10 +31,7 @@
         is_busy = true;
         onerror('');
         try {
-            const links = [...(await pages_add(list.id, [page])), ...list.links];
-            user_lilis.value = user_lilis.value.map((other) =>
-                other.id === list.id ? { ...other, links, n_links: links.length } : other
-            );
+            stored_links_move(await pages_add(list.id, [page]), list.id);
         } catch (reason) {
             onerror(error_text(reason));
         } finally {
@@ -46,16 +45,17 @@
         <span class="truncate" title={list.name}>{list.name}</span>
         <span class="flex items-center gap-2 text-sm text-base-content/70">
             <i
-                class={['fa-solid text-xs', list.public_access ? 'fa-globe' : 'fa-lock']}
+                class={['fa-solid text-xs', is_inbox ? 'fa-inbox' : list.public_access ? 'fa-globe' : 'fa-lock']}
                 title={list.public_access ? 'Public' : 'Private'}
                 aria-hidden="true"
             ></i>
             {list.n_links === 1 ? '1 link' : `${list.n_links} links`}
         </span>
     </a>
+    <!-- The inbox is always at the top. -->
     <button
         type="button"
-        class="size-10 shrink-0 rounded-selector hover:bg-base-300"
+        class={['size-10 shrink-0 rounded-selector hover:bg-base-300', is_inbox && 'invisible']}
         aria-label="Pin {list.name}"
         aria-pressed={is_pinned}
         title={is_pinned ? 'Unpin' : 'Pin to the top'}

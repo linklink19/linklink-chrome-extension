@@ -40,6 +40,12 @@ export const user_lilis = new LocalStorageStore<LiliOutput[]>(
     [],
     (value) => Array.isArray(value) && value.every((list) => is_object(list) && Array.isArray(list.links))
 );
+/** The API does not give the inbox with the other lists. */
+export const inbox_store = new LocalStorageStore<LiliOutput | null>(
+    'inbox',
+    null,
+    (value) => is_object(value) && Array.isArray(value.links)
+);
 /** The list that is open. If the popup closes with it, the next popup opens it again. */
 export const lili_id_open = new LocalStorageStore<string | null>(
     'lili_id_open',

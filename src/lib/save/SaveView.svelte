@@ -2,10 +2,20 @@
 <script lang="ts">
     import { onMount, tick, untrack } from 'svelte';
     import { account_check } from '$lib/account/account_check.svelte';
-    import { LiliService, type LiliOutput, type Link, type ListTarget, type Suggestion } from '$lib/api/openapi';
-    import { error_text, with_time_limit } from '$lib/api_request';
+    import { type LiliOutput, type Link, type LinksMoved, type ListTarget, type Suggestion } from '$lib/api/openapi';
+    import { error_text } from '$lib/api_request';
     import { WEBSITE_URL } from '$lib/constants';
-    import { inbox_get, inbox_links_restore, links_delete, links_move, type MoveTarget } from './inbox_api';
+    import { stored_links_move } from '$lib/lists/stored_lists';
+    import { inbox_store } from '$lib/stores.svelte';
+    import {
+        inbox_get,
+        inbox_link_restore,
+        links_delete,
+        links_move,
+        list_delete,
+        list_get,
+        type MoveTarget
+    } from './inbox_api';
     import InboxButton from './InboxButton.svelte';
     import { ListTargets } from './list_targets.svelte';
     import ListPicker from './ListPicker.svelte';
@@ -23,28 +33,23 @@
         has_error: boolean;
     }
 
-    interface Undo {
-        /** Where the link goes back to: its last list, the inbox, or nowhere if this view made the link. */
-        target: Place | 'inbox' | 'delete';
-        /** The list that the move made. */
-        list_new_id: string | null;
-    }
-
     /** Where the link of this page is. */
     interface Place {
         link_id: string;
         list: ListTarget;
-        /** Null if the link is in the inbox: there, the button deletes the link. */
-        undo: Undo | null;
+        /** The user made the list here, so it goes away again with its only link. */
+        list_is_new: boolean;
+        /** LinkLink selected the list by itself. */
+        is_automatic: boolean;
     }
 
     let { page_current, pages_of_window, pages_failed, background_save, has_error }: Props = $props();
 
-    // An automatic save can go directly to a list. Its undo is the inbox.
     const place_after_save = ({ link, list }: PageSaved): Place => ({
         link_id: link.id,
         list,
-        undo: list.is_inbox ? null : { target: 'inbox', list_new_id: null }
+        list_is_new: false,
+        is_automatic: !list.is_inbox
     });
 
     // The view shows one page from its start to its end, so later changes of the props do not matter.
@@ -55,8 +60,8 @@
 
     let place = $state.raw<Place | null>(null);
     let suggestion = $state.raw<Suggestion | null>(null);
-    /** The links that the user removed from the inbox, with the names and descriptions of the user. */
-    let removed: { links: Link[]; suggestion: Suggestion | null } | null = null;
+    /** The link that the user removed here, with the name and the description of the user. */
+    let removed: { link: Link; suggestion: Suggestion | null } | null = null;
     /** The user did something here, so an answer about the time before is too old. */
     let has_changed = false;
     let status = $state('');
@@ -86,6 +91,7 @@
             })
             .then((inbox) => {
                 inbox_id = inbox.id;
+                if (!has_changed) inbox_store.value = inbox;
                 return inbox;
             })
             .catch((reason) => {
@@ -121,7 +127,7 @@
             const { id, name, links } = await inbox_load();
             const link = links.find(({ url }) => url === page.url);
             if (!link || place || has_changed) return;
-            place = { link_id: link.id, list: { id, name, is_inbox: true }, undo: null };
+            place = { link_id: link.id, list: { id, name, is_inbox: true }, list_is_new: false, is_automatic: false };
             error = '';
             await saves_failed_remove(page);
             focus_next();
@@ -148,24 +154,52 @@
 
     /** Brings back a link that the user removed here, or saves the page. */
     async function page_add(): Promise<PageSaved> {
-        if (removed === null) return page_save(page, account_check);
+        if (removed === null) {
+            const saved = await page_save(page, account_check);
+            stored_links_move([saved.link], saved.list.id);
+            return saved;
+        }
         const { id, name } = await inbox_load();
-        const [link] = await inbox_links_restore(id, removed.links);
-        return { page, link, link_is_new: true, list: { id, name, is_inbox: true }, suggestion: removed.suggestion };
+        const [link] = await inbox_link_restore(id, removed.link);
+        stored_links_move([link], id);
+        const list = { id, name, is_inbox: true };
+        return { page, link, link_is_new: true, list, suggestion: removed.suggestion };
     }
 
-    async function inbox_remove() {
-        await attempt('inbox', async () => {
+    async function page_move(link_id: string, target: MoveTarget): Promise<LinksMoved> {
+        const moved = await links_move([link_id], target);
+        stored_links_move(moved.links, moved.list.id);
+        return moved;
+    }
+
+    /** Takes the page out of its list and out of the inbox. It does not go back to the place before. */
+    async function page_remove() {
+        if (place === null) return;
+        const { link_id, list, list_is_new } = place;
+        await attempt(list.is_inbox ? 'inbox' : { lili_id: list.id }, async () => {
             // Asks again, because the inbox can have the page two times, and a different window can change the link.
-            const links = (await inbox_get()).links.filter(({ id, url }) => id === place?.link_id || url === page.url);
+            const [inbox, list_now] = await Promise.all([inbox_get(), list.is_inbox ? null : list_get(list.id)]);
+            const links = [
+                ...(list_now?.links ?? []).filter(({ id }) => id === link_id),
+                ...inbox.links.filter(({ id, url }) => id === link_id || url === page.url)
+            ];
             if (links.length > 0) {
                 await links_delete(links.map(({ id }) => id));
-                removed = { links, suggestion };
+                stored_links_move(links, null);
+                // One is enough: a second copy in the inbox has no use.
+                removed = { link: links[0], suggestion };
             }
             place = null;
             suggestion = null;
-            status = 'Removed from your inbox';
+            status = 'The page is not saved any more';
+            if (list.is_inbox) return;
+            lists.links_count_change(list, -1);
+            const has_others = list_now?.links.some(({ id }) => id !== link_id);
+            if (!list_is_new || has_others) return;
+            await list_delete(list.id);
+            lists.remove(list.id);
         });
+        await focus_after_row();
     }
 
     async function inbox_add() {
@@ -179,9 +213,9 @@
                 return;
             }
             const before = place;
-            const { list } = await links_move([before.link_id], { lili_id: (await inbox_load()).id });
+            const { list } = await page_move(before.link_id, { lili_id: (await inbox_load()).id });
             lists.links_count_change(before.list, -1);
-            place = { ...before, list, undo: null };
+            place = { link_id: before.link_id, list, list_is_new: false, is_automatic: false };
         });
         if (place) focus_next();
     }
@@ -189,26 +223,17 @@
     async function list_add(target: MoveTarget) {
         await attempt(target, async () => {
             const before = place;
-            let undo_target: Undo['target'];
-            let from: Place;
-            if (before) {
-                from = before;
-                undo_target = before.list.is_inbox ? 'inbox' : before;
-            } else {
-                // The save comes first, so that the page is not lost if the move fails.
-                const saved = await page_add();
-                from = place_after_save(saved);
-                if (saved.list.is_inbox) inbox_id = saved.list.id;
-                undo_target = saved.link_is_new ? 'delete' : 'inbox';
-            }
+            // The save comes first, so that the page is not lost if the move fails.
+            const from = before ?? place_after_save(await page_add());
+            if (from.list.is_inbox) inbox_id = from.list.id;
             const is_there = 'lili_id' in target && target.lili_id === from.list.id;
             if (is_there) {
                 // The automatic mode selected the same list.
                 lists.links_count_change(from.list, 1);
-                place = { ...from, undo: { target: undo_target, list_new_id: null } };
+                place = { ...from, is_automatic: false };
                 return;
             }
-            const { list, list_is_new } = await links_move([from.link_id], target).catch((reason) => {
+            const { list, list_is_new } = await page_move(from.link_id, target).catch((reason) => {
                 if (before === null) {
                     place = from;
                     const name = from.list.is_inbox ? 'your inbox' : `“${from.list.name}”`;
@@ -218,46 +243,10 @@
             });
             if (before && !before.list.is_inbox) lists.links_count_change(before.list, -1);
             lists.links_count_change(list, 1);
-            place = {
-                link_id: from.link_id,
-                list,
-                undo: { target: undo_target, list_new_id: list_is_new ? list.id : null }
-            };
+            place = { link_id: from.link_id, list, list_is_new, is_automatic: false };
             suggestion = null;
         });
         await focus_after_row();
-    }
-
-    async function list_undo() {
-        const before = place;
-        const undo = before?.undo;
-        if (!before || !undo) return;
-        const { target, list_new_id } = undo;
-        await attempt({ lili_id: before.list.id }, async () => {
-            if (target === 'delete') {
-                await links_delete([before.link_id]);
-                place = null;
-            } else {
-                const lili_id = target === 'inbox' ? (await inbox_load()).id : target.list.id;
-                const { list } = await links_move([before.link_id], { lili_id });
-                if (target === 'inbox') {
-                    place = { ...before, list, undo: null };
-                } else {
-                    lists.links_count_change(list, 1);
-                    place = target;
-                }
-            }
-            lists.links_count_change(before.list, -1);
-            if (list_new_id) await list_delete_if_empty(list_new_id);
-        });
-        await focus_after_row();
-    }
-
-    async function list_delete_if_empty(id: string) {
-        const list = await with_time_limit(LiliService.liliIdGet({ id }));
-        if (list.links.length > 0) return;
-        await with_time_limit(LiliService.liliIdDelete({ id }));
-        lists.remove(id);
     }
 
     /** The buttons of a suggestion go away after a click, so the focus needs a new place. */
@@ -266,7 +255,12 @@
         if (document.activeElement === document.body) picker?.focus();
     }
 
+    /** "No" to a list that LinkLink selected: the page stays in the inbox, or goes there. */
     function suggestion_refuse() {
+        if (place?.is_automatic) {
+            inbox_add();
+            return;
+        }
         suggestion = null;
         focus_after_row();
     }
@@ -283,7 +277,7 @@
                     is_in_list={place !== null && !is_in_inbox}
                     is_busy={target_busy === 'inbox'}
                     onadd={inbox_add}
-                    onremove={inbox_remove}
+                    onremove={page_remove}
                 />
             {/if}
         {/snippet}
@@ -303,7 +297,8 @@
                 {list_id_first}
                 {suggestion}
                 onselect={list_add}
-                onremove={list_undo}
+                is_added_automatic={place?.is_automatic}
+                onremove={page_remove}
                 onrefuse={suggestion_refuse}
             />
         {:else if page.url !== ''}

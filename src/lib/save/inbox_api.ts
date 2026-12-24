@@ -1,5 +1,12 @@
 // The operations of the inbox, each with a time limit.
-import { AccountService, type AccountSettings, InboxService, type Link, LinkService } from '$lib/api/openapi';
+import {
+    AccountService,
+    type AccountSettings,
+    InboxService,
+    LiliService,
+    type Link,
+    LinkService
+} from '$lib/api/openapi';
 import { with_time_limit } from '$lib/api_request';
 import type { Page } from './page';
 
@@ -11,9 +18,13 @@ export const inbox_get = () => with_time_limit(InboxService.inboxGet({}));
 export const inbox_link_save = ({ url, name }: Page) =>
     with_time_limit(InboxService.inboxLinksPost({ requestBody: { url, name } }));
 
-/** Adds links that were in the inbox before, with their names and descriptions. */
-export const inbox_links_restore = (inbox_id: string, links: Link[]) =>
-    with_time_limit(LinkService.linkPost({ liliId: inbox_id, requestBody: links }));
+/** Adds a link that was saved before, with its name and description. */
+export const inbox_link_restore = (inbox_id: string, link: Link) =>
+    with_time_limit(LinkService.linkPost({ liliId: inbox_id, requestBody: [{ ...link, lili_id: inbox_id }] }));
+
+export const list_get = (id: string) => with_time_limit(LiliService.liliIdGet({ id }));
+
+export const list_delete = (id: string) => with_time_limit(LiliService.liliIdDelete({ id }));
 
 export const links_delete = (link_ids: string[]) => with_time_limit(LinkService.linkDelete({ requestBody: link_ids }));
 

@@ -1,16 +1,20 @@
 import { LiliService, type LiliOutput, type Link, LinkService } from '$lib/api/openapi';
 import { with_time_limit } from '$lib/api_request';
 import type { Page } from '$lib/save/page';
-import { user_lilis } from '$lib/stores.svelte';
+import { inbox_get } from '$lib/save/inbox_api';
+import { inbox_store, user_lilis } from '$lib/stores.svelte';
 import { zero_uuid } from '$lib/uuid';
 
 /** The API gives no more lists than this at a time. */
 export const LISTS_MAX = 100;
 
 export async function lists_refresh() {
-    user_lilis.value = await with_time_limit(
-        LiliService.liliGet({ includePrivate: true, includeNonUserPublic: false, limit: LISTS_MAX })
-    );
+    await Promise.all([
+        inbox_get().then((inbox) => (inbox_store.value = inbox)),
+        with_time_limit(
+            LiliService.liliGet({ includePrivate: true, includeNonUserPublic: false, limit: LISTS_MAX })
+        ).then((lists) => (user_lilis.value = lists))
+    ]);
 }
 
 /** The API sets the real ids. */

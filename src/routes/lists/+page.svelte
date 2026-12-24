@@ -1,4 +1,4 @@
-<!-- All lists of the user. The pinned ones are first. -->
+<!-- The inbox and all lists of the user. The pinned ones are first. -->
 <script lang="ts">
     import { onMount } from 'svelte';
     import { error_text } from '$lib/api_request';
@@ -6,7 +6,7 @@
     import ListRow from '$lib/lists/ListRow.svelte';
     import { LISTS_MAX, lists_refresh } from '$lib/lists/lists';
     import { lists_match } from '$lib/save/list_match';
-    import { pinned_lili_ids, user_lilis } from '$lib/stores.svelte';
+    import { inbox_store, pinned_lili_ids, user_lilis } from '$lib/stores.svelte';
     import type { PageProps } from './$types';
 
     let { data }: PageProps = $props();
@@ -19,8 +19,11 @@
     const lists = $derived.by(() => {
         const is_pinned = ({ id }: { id: string }) => pinned_lili_ids.value.includes(id);
         const matches = lists_match(user_lilis.value, query);
-        return [...matches.filter(is_pinned), ...matches.filter((list) => !is_pinned(list))];
+        const inbox = inbox_store.value ? lists_match([inbox_store.value], query) : [];
+        return [...inbox, ...matches.filter(is_pinned), ...matches.filter((list) => !is_pinned(list))];
     });
+    /** Keeps the place of the inbox until the API answers for the first time. */
+    const has_inbox_space = $derived(inbox_store.value === null && !is_loaded && query.trim() === '');
 
     onMount(async () => {
         input.focus();
@@ -52,7 +55,7 @@
     <ErrorText text={error} />
     <div class="relative -mx-2 min-h-0 grow overflow-y-scroll pb-4">
         {#if lists.length > 0}
-            <ul>
+            <ul class={[has_inbox_space && 'pt-14']}>
                 {#each lists as list (list.id)}
                     <ListRow {list} page={data.page_current} onerror={(text) => (error = text)} />
                 {/each}
@@ -67,8 +70,9 @@
                 <p class="text-sm text-base-content/70">No list has this name.</p>
                 <button type="button" class="btn" onclick={() => (query = '')}>Show all lists</button>
             </div>
-        {:else if is_loaded && !error}
-            <p class="px-2 text-sm text-base-content/70">
+        {/if}
+        {#if user_lilis.value.length === 0 && query.trim() === '' && is_loaded && !error}
+            <p class="p-2 text-sm text-base-content/70">
                 You have no lists yet. Make one to sort the links of your inbox.
             </p>
         {/if}

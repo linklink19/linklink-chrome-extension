@@ -19,6 +19,8 @@
         onselect: (target: MoveTarget) => void;
         /** The list where the link is. */
         list_added?: ListTarget | null;
+        /** LinkLink selected `list_added` by itself. The user can refuse this list or remove the page completely. */
+        is_added_automatic?: boolean;
         onremove?: () => void;
         /** A list that LinkLink selected. It is the first row, because the user did not look for it. */
         list_id_first?: string | null;
@@ -32,6 +34,7 @@
         is_busy,
         onselect,
         list_added = null,
+        is_added_automatic = false,
         onremove,
         list_id_first = null,
         suggestion = null,
@@ -57,6 +60,7 @@
 
     const name_new = $derived(query.trim());
     const suggestion_shown = $derived(name_new === '' ? suggestion : null);
+    const automatic_shown = $derived(name_new === '' && is_added_automatic ? list_added : null);
     const matches = $derived.by(() => {
         const known: Option[] = (lists.all ?? []).map(({ id, name, n_links }) => ({ id, name, links_count: n_links }));
         // The link can be in a list before the lists are loaded.
@@ -65,7 +69,8 @@
         if (name_new !== '') return lists_match(known, query);
         const is_first = (option: Option) => option.id === list_id_first;
         const ordered = [...known.filter(is_first), ...known.filter((option) => !is_first(option))];
-        return ordered.filter((option) => option.id !== suggestion_shown?.lili_id);
+        const id_above = suggestion_shown?.lili_id ?? automatic_shown?.id;
+        return ordered.filter(({ id }) => id !== id_above);
     });
     // Also with matches, because the user can want "Rust" next to "Rust tools".
     const can_make_new = $derived(
@@ -117,9 +122,14 @@
     }
 </script>
 
+{#snippet remove_icon()}
+    <i class="fa-solid fa-circle-minus pr-1.5" aria-hidden="true"></i>
+{/snippet}
+
 <!-- Looks like a button, but the complete row is the option that the keyboard and screen readers use. -->
 {#snippet row_button(text: string, has_spinner: boolean, class_extra: string)}
-    <span class={['btn-row w-24', class_extra]}>
+    <span class={['btn-row w-28', class_extra]}>
+        {#if text === 'Remove'}{@render remove_icon()}{/if}
         {text}
         {#if has_spinner}<ButtonSpinner />{/if}
     </span>
@@ -247,6 +257,36 @@
                         aria-label="No, not {list_name}"
                         onclick={() => !is_busy && onrefuse?.()}>No</button
                     >
+                </span>
+            </div>
+        {/if}
+        {#if automatic_shown}
+            {@const { id, name } = automatic_shown}
+            <div class="row-inset bg-base-200">
+                <i class="fa-solid fa-circle-check w-5 shrink-0 text-center text-success" aria-hidden="true"></i>
+                <span class="flex min-w-0 grow flex-col">
+                    <span class="truncate leading-5" title={name}>{name}</span>
+                    <span class="text-xs leading-4 text-base-content/70">Added automatically</span>
+                </span>
+                <span class="flex shrink-0 gap-2">
+                    <button
+                        type="button"
+                        class="btn-row w-14 bg-base-300"
+                        aria-label="No, move to inbox"
+                        title="Move to inbox"
+                        onclick={() => !is_busy && onrefuse?.()}>No</button
+                    >
+                    <button
+                        type="button"
+                        class="btn-row w-28 bg-base-300"
+                        aria-label="Remove from {name}"
+                        onclick={({ detail }) => detail < 2 && !is_busy && onremove?.()}
+                    >
+                        {@render remove_icon()}
+                        Remove
+                        {#if target_busy && 'lili_id' in target_busy && target_busy.lili_id === id}<ButtonSpinner
+                            />{/if}
+                    </button>
                 </span>
             </div>
         {/if}

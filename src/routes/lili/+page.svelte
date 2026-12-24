@@ -13,17 +13,21 @@
     import Menu from '$lib/menu/Menu.svelte';
     import type { MenuGroup } from '$lib/menu/menu';
     import { type Page, page_can_be_saved } from '$lib/save/page';
-    import { lili_id_open, user_lilis } from '$lib/stores.svelte';
+    import { inbox_store, lili_id_open, user_lilis } from '$lib/stores.svelte';
     import type { PageProps } from './$types';
 
     let { data }: PageProps = $props();
 
     // Starts with the stored list. `onMount` gets the current one.
-    let list = $state<LiliOutput | undefined>(untrack(() => user_lilis.value.find(({ id }) => id === data.lili_id)));
+    let list = $state<LiliOutput | undefined>(
+        untrack(() => [inbox_store.value, ...user_lilis.value].find((list) => list?.id === data.lili_id) ?? undefined)
+    );
     let error = $state('');
     let is_adding = $state(false);
     let is_deleting = $state(false);
 
+    const is_inbox = $derived(data.lili_id === inbox_store.value?.id);
+    const list_text = $derived(is_inbox ? 'your inbox' : 'the list');
     const can_edit = $derived(list?.permissions.includes('edit') === true);
     const has_page = $derived(list !== undefined && list_has_page(list, data.page_current));
     const pages_missing = $derived(data.pages_of_window.filter((page) => list && !list_has_page(list, page)));
@@ -92,27 +96,30 @@
                         label: 'Open all links in tabs',
                         icon: 'fa-solid fa-window-restore',
                         onselect: () => links_open(list)
-                    },
-                    {
-                        label: list.bookmarked ? 'Remove bookmark' : 'Bookmark',
-                        icon: list.bookmarked ? 'fa-solid fa-bookmark' : 'fa-regular fa-bookmark',
-                        onselect: () => bookmark_toggle(list)
                     }
                 ]
             }
         ];
+        // The API refuses a bookmark for the inbox, and also its deletion.
+        if (!is_inbox) {
+            groups[0].items.push({
+                label: list.bookmarked ? 'Remove bookmark' : 'Bookmark',
+                icon: list.bookmarked ? 'fa-solid fa-bookmark' : 'fa-regular fa-bookmark',
+                onselect: () => bookmark_toggle(list)
+            });
+        }
         if (can_edit) {
             const is_disabled = pages_missing.length === 0;
             groups[0].items.push({
                 label: 'Save all tabs here',
                 icon: 'fa-solid fa-layer-group',
-                hint: is_disabled ? 'All tabs are in the list' : `${pages_missing.length} are not in the list`,
+                hint: is_disabled ? `All tabs are in ${list_text}` : `${pages_missing.length} are not in ${list_text}`,
                 is_disabled,
                 onselect: () => add(list, pages_missing)
             });
         }
         // The API lets only the owner delete a list.
-        if (list.permissions.includes('owner')) {
+        if (list.permissions.includes('owner') && !is_inbox) {
             groups.push({
                 items: [
                     {
@@ -153,7 +160,7 @@
                 onclick={() => !has_page && add(shown, [data.page_current])}
             >
                 <i class={['fa-solid', has_page ? 'fa-check text-success' : 'fa-plus']} aria-hidden="true"></i>
-                {has_page ? 'This page is in the list' : 'Save this page here'}
+                {has_page ? `This page is in ${list_text}` : 'Save this page here'}
                 {#if is_adding}<ButtonSpinner />{/if}
             </button>
         {/if}
@@ -171,7 +178,9 @@
                     />
                 {/if}
             {:else}
-                <p class="px-2 text-sm text-base-content/70">This list has no links yet.</p>
+                <p class="px-2 text-sm text-base-content/70">
+                    {is_inbox ? 'Your inbox is empty.' : 'This list has no links yet.'}
+                </p>
             {/each}
         </div>
     {:else if error}
