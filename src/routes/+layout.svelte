@@ -1,6 +1,7 @@
 <!-- The popup: always 560 x 600 px, with the same header in each view. Only the content below it scrolls. -->
 <script lang="ts">
     import '../app.css';
+    import { browser } from '$app/environment';
     import { goto } from '$app/navigation';
     import { page } from '$app/state';
     import { onMount, untrack } from 'svelte';
@@ -21,9 +22,10 @@
     const REOPEN_MS_MAX = 1000;
     let is_reopening = $state(untrack(() => data.lili_id_reopen !== null));
 
+    // Before the views make their requests, so that these wait for it. The view that needs the account shows the error.
+    if (browser) account_check().catch(() => {});
+
     onMount(() => {
-        // The view that needs the account shows the error.
-        account_check().catch(() => {});
         if (!is_reopening) return;
         goto(`/lili?id=${data.lili_id_reopen}`, { replaceState: true }).finally(() => (is_reopening = false));
         setTimeout(() => (is_reopening = false), REOPEN_MS_MAX);

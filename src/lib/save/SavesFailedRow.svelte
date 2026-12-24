@@ -1,6 +1,5 @@
 <!-- The pages that an earlier save could not send. The answer shows in the same row. -->
 <script lang="ts">
-    import { account_check } from '$lib/account/account_check.svelte';
     import { error_text } from '$lib/api_request';
     import ButtonSpinner from '$lib/dialog/ButtonSpinner.svelte';
     import type { Page } from './page';
@@ -30,7 +29,7 @@
         step = 'saving';
         error = '';
         try {
-            for (const page of pages) await page_save(page, account_check);
+            for (const page of pages) await page_save(page);
             step = 'saved';
             ondone();
         } catch (reason) {

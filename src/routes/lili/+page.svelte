@@ -3,7 +3,7 @@
     import { goto } from '$app/navigation';
     import { onMount, untrack } from 'svelte';
     import { ApiError, BookmarkService, type LiliOutput, LiliService } from '$lib/api/openapi';
-    import { error_text, with_time_limit } from '$lib/api_request';
+    import { api_request, error_text } from '$lib/api_request';
     import { WEBSITE_NAME, WEBSITE_URL } from '$lib/constants';
     import ButtonSpinner from '$lib/dialog/ButtonSpinner.svelte';
     import ConfirmDialog from '$lib/dialog/ConfirmDialog.svelte';
@@ -45,7 +45,7 @@
         lili_id_open.value = data.lili_id;
         attempt(async () => {
             try {
-                list = await with_time_limit(LiliService.liliIdGet({ id: data.lili_id }));
+                list = await api_request(() => LiliService.liliIdGet({ id: data.lili_id }));
             } catch (reason) {
                 const is_gone = reason instanceof ApiError && [403, 404].includes(reason.status);
                 if (is_gone) lili_id_open.value = null;
@@ -68,7 +68,7 @@
     const bookmark_toggle = (list: LiliOutput) =>
         attempt(async () => {
             const bookmark = !list.bookmarked;
-            list.n_bookmarks = await with_time_limit(BookmarkService.bookmarkPost({ liliId: list.id, bookmark }));
+            list.n_bookmarks = await api_request(() => BookmarkService.bookmarkPost({ liliId: list.id, bookmark }));
             list.bookmarked = bookmark;
         });
 
@@ -78,7 +78,7 @@
     }
 
     async function list_delete(list: LiliOutput) {
-        await with_time_limit(LiliService.liliIdDelete({ id: list.id }));
+        await api_request(() => LiliService.liliIdDelete({ id: list.id }));
         user_lilis.value = user_lilis.value.filter(({ id }) => id !== list.id);
         await goto('/lists');
     }

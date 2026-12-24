@@ -1,7 +1,7 @@
 <script lang="ts">
     import { tick } from 'svelte';
     import { type Link, LinkService } from '$lib/api/openapi';
-    import { error_text, with_time_limit } from '$lib/api_request';
+    import { api_request, error_text } from '$lib/api_request';
     import ButtonSpinner from '$lib/dialog/ButtonSpinner.svelte';
     import ConfirmDialog from '$lib/dialog/ConfirmDialog.svelte';
     import ErrorText from '$lib/dialog/ErrorText.svelte';
@@ -54,7 +54,7 @@
         error = '';
         try {
             const changed = { ...draft, url, name: draft.name.trim() };
-            await with_time_limit(LinkService.linkPut({ requestBody: changed }));
+            await api_request(() => LinkService.linkPut({ requestBody: changed }));
             onsave(changed);
             await edit_close();
         } catch (reason) {
@@ -65,7 +65,7 @@
     }
 
     async function remove() {
-        await with_time_limit(LinkService.linkDelete({ requestBody: [link.id] }));
+        await api_request(() => LinkService.linkDelete({ requestBody: [link.id] }));
         ondelete();
     }
 

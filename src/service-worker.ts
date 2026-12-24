@@ -1,5 +1,4 @@
 // Saves without the popup: a keyboard shortcut, and an entry in the right-click menu of a page or a link.
-import { account_load } from '$lib/account/account';
 import { api_configure } from '$lib/api_configure';
 import { background_save_clear, background_save_set, save_view_want } from '$lib/save/background_save';
 import { type Page, page_can_be_saved, page_of_tab } from '$lib/save/page';
@@ -45,7 +44,7 @@ async function save(page: Page) {
     }
     await badge_set('…', '#627182');
     try {
-        const saved = await page_save(page, account_load);
+        const saved = await page_save(page);
         await background_save_set(saved);
         await badge_set('✓', '#57de1e');
         const { isOnToolbar: is_badge_visible } = await chrome.action.getUserSettings();

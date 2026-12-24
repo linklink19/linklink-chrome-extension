@@ -1,5 +1,5 @@
 import { LiliService, type LiliOutput, type Link, LinkService } from '$lib/api/openapi';
-import { with_time_limit } from '$lib/api_request';
+import { api_request } from '$lib/api_request';
 import type { Page } from '$lib/save/page';
 import { inbox_get } from '$lib/save/inbox_api';
 import { inbox_store, user_lilis } from '$lib/stores.svelte';
@@ -11,7 +11,7 @@ export const LISTS_MAX = 100;
 export async function lists_refresh() {
     await Promise.all([
         inbox_get().then((inbox) => (inbox_store.value = inbox)),
-        with_time_limit(
+        api_request(() =>
             LiliService.liliGet({ includePrivate: true, includeNonUserPublic: false, limit: LISTS_MAX })
         ).then((lists) => (user_lilis.value = lists))
     ]);
@@ -28,10 +28,10 @@ const link_of_page = (page: Page, index: number): Link => ({
 });
 
 export const pages_add = (lili_id: string, pages: Page[]): Promise<Link[]> =>
-    with_time_limit(LinkService.linkPost({ liliId: lili_id, requestBody: pages.map(link_of_page) }));
+    api_request(() => LinkService.linkPost({ liliId: lili_id, requestBody: pages.map(link_of_page) }));
 
 export const list_make = (name: string, pages: Page[]): Promise<LiliOutput> =>
-    with_time_limit(
+    api_request(() =>
         LiliService.liliPost({
             requestBody: {
                 id: zero_uuid,

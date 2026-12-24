@@ -1,7 +1,6 @@
 <!-- The first view: the page with its button for the inbox, and all lists. Each place shows its own state. -->
 <script lang="ts">
     import { onMount, tick, untrack } from 'svelte';
-    import { account_check } from '$lib/account/account_check.svelte';
     import { type LiliOutput, type Link, type LinksMoved, type ListTarget, type Suggestion } from '$lib/api/openapi';
     import { error_text } from '$lib/api_request';
     import { WEBSITE_URL } from '$lib/constants';
@@ -82,13 +81,8 @@
     let inbox_request: Promise<LiliOutput> | null = null;
     let inbox_id = $state<string | null>(null);
 
-    /** Checks the login first, because the request fails with tokens that are too old. */
     function inbox_load(): Promise<LiliOutput> {
-        inbox_request ??= account_check()
-            .then((account) => {
-                if (account === null) throw new Error('Not logged in');
-                return inbox_get();
-            })
+        inbox_request ??= inbox_get()
             .then((inbox) => {
                 inbox_id = inbox.id;
                 if (!has_changed) inbox_store.value = inbox;
@@ -155,7 +149,7 @@
     /** Brings back a link that the user removed here, or saves the page. */
     async function page_add(): Promise<PageSaved> {
         if (removed === null) {
-            const saved = await page_save(page, account_check);
+            const saved = await page_save(page);
             stored_links_move([saved.link], saved.list.id);
             return saved;
         }

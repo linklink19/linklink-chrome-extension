@@ -1,16 +1,17 @@
 import { type AccountInfo, ApiError, AuthService } from '$lib/api/openapi';
-import { with_time_limit } from '$lib/api_request';
+import { with_time_limit } from '$lib/time_limit';
+import { Login } from './login';
 
-/** Gets the account, with new tokens if the old ones are too old. `null`: not logged in. */
-export async function account_load(): Promise<AccountInfo | null> {
-    const account = await with_time_limit(AuthService.authCheckAuthGet({}));
-    if (account) return account;
-    try {
-        await with_time_limit(AuthService.authRefreshTokensPost({}));
-    } catch (error) {
-        const guard_logged_out = error instanceof ApiError && error.status < 500;
-        if (guard_logged_out) return null;
+/** Gives `value` if the API refuses the token. */
+const if_refused =
+    <T>(value: T) =>
+    (error: unknown): T => {
+        if (error instanceof ApiError && error.status < 500) return value;
         throw error;
-    }
-    return await with_time_limit(AuthService.authCheckAuthGet({}));
-}
+    };
+
+/** The popup and the service worker each have their own. */
+export const login = new Login<AccountInfo>(
+    () => with_time_limit(AuthService.authCheckAuthGet({})).catch(if_refused(null)),
+    () => with_time_limit(AuthService.authRefreshTokensPost({})).catch(if_refused(undefined))
+);

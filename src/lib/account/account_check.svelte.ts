@@ -1,7 +1,10 @@
-import { account_info_store, inbox_store, lili_id_open, user_lilis } from '$lib/stores.svelte';
 import type { AccountInfo } from '$lib/api/openapi';
 import { saves_failed_clear } from '$lib/save/saves_failed';
-import { account_load } from './account';
+import { account_info_store, inbox_store, lili_id_open, user_lilis } from '$lib/stores.svelte';
+import { login } from './account';
+
+// Without an account, the layout shows the login view, also if the login ends while the popup is open.
+login.onload = (account) => (account_info_store.value = account);
 
 let check: Promise<AccountInfo | null> | null = null;
 let is_done = $state(false);
@@ -15,8 +18,8 @@ export const account_status = {
 
 /** Checks the login one time for each opening of the popup. After an error, the next call checks again. */
 export function account_check(): Promise<AccountInfo | null> {
-    check ??= account_load()
-        .then((account) => (account_info_store.value = account))
+    check ??= login
+        .load()
         .catch((error) => {
             check = null;
             throw error;
