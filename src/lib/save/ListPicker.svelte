@@ -77,14 +77,16 @@
         lists.all !== null && name_new !== '' && !lists.all.some(({ name }) => name_is_same(name, name_new))
     );
     const options = $derived<Option[]>([
-        ...matches.slice(0, OPTIONS_MAX),
-        ...(can_make_new ? [{ id: null, name: name_new, links_count: null }] : [])
+        ...(can_make_new ? [{ id: null, name: name_new, links_count: null }] : []),
+        ...matches.slice(0, OPTIONS_MAX)
     ]);
     // Without a query, no row is active until the user presses an arrow key. A second Enter then adds nothing by mistake.
     const index_active = $derived.by(() => {
         const index = options.findIndex((option) => option_key(option) === key_active);
         if (index >= 0) return index;
-        return name_new === '' ? -1 : 0;
+        if (name_new === '') return -1;
+        // The best match, so that a part of a name and Enter do not make a new list by mistake.
+        return can_make_new && matches.length > 0 ? 1 : 0;
     });
 
     onMount(() => {
