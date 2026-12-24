@@ -20,6 +20,7 @@
         pages_of_window: Page[];
         pages_failed: Page[];
         background_save: PageSaved | null;
+        has_error: boolean;
     }
 
     interface Undo {
@@ -36,7 +37,7 @@
         undo: Undo | null;
     }
 
-    let { page_current, pages_of_window, pages_failed, background_save }: Props = $props();
+    let { page_current, pages_of_window, pages_failed, background_save, has_error }: Props = $props();
 
     // An automatic save can go directly to a list. Its undo is the inbox.
     const place_after_save = ({ link, list }: PageSaved): Place => ({
@@ -56,7 +57,11 @@
     let list_id_first = $state<string | null>(null);
     let target_busy = $state.raw<MoveTarget | 'inbox' | null>(null);
     let error = $state(
-        untrack(() => (pages_failed.some(({ url }) => url === page.url) ? 'The last save of this page failed.' : ''))
+        untrack(() => {
+            if (has_error) return 'Your browser did not answer. Close this window, then open it again.';
+            // Also true while a save by the shortcut runs.
+            return pages_failed.some(({ url }) => url === page.url) ? 'This page is not saved yet.' : '';
+        })
     );
     let inbox_button = $state<HTMLButtonElement>();
     let picker = $state<ListPicker>();
@@ -273,7 +278,7 @@
                 onundo={place?.undo ? list_undo : null}
                 onrefuse={suggestion_refuse}
             />
-        {:else}
+        {:else if page.url !== ''}
             <p class="leading-relaxed text-base-content/70">
                 This page belongs to your browser or your computer, so a link to it is not useful. Open a website, then
                 save it here.

@@ -9,7 +9,7 @@
     import LoginView from '$lib/account/LoginView.svelte';
     import Logo3 from '$lib/components/logo/logo3.svelte';
     import { WEBSITE_NAME, WEBSITE_URL } from '$lib/constants';
-    import { account_info_store } from '$lib/stores.svelte';
+    import { account_info_store, lili_id_open } from '$lib/stores.svelte';
     import type { LayoutProps } from './$types';
 
     let { data, children }: LayoutProps = $props();
@@ -17,14 +17,22 @@
     const account = $derived(account_info_store.value);
     const path = $derived(page.url.pathname.replace(/\/$|\/index\.html$/, ''));
     const path_back = $derived(path === '/lists/new' ? '/lists' : '/');
+    /** Then the save view shows, also if the list does not load. */
+    const REOPEN_MS_MAX = 1000;
     let is_reopening = $state(untrack(() => data.lili_id_reopen !== null));
 
     onMount(() => {
         // The view that needs the account shows the error.
         account_check().catch(() => {});
-        if (is_reopening)
-            goto(`/lili?id=${data.lili_id_reopen}`, { replaceState: true }).finally(() => (is_reopening = false));
+        if (!is_reopening) return;
+        goto(`/lili?id=${data.lili_id_reopen}`, { replaceState: true }).finally(() => (is_reopening = false));
+        setTimeout(() => (is_reopening = false), REOPEN_MS_MAX);
     });
+
+    function start_again() {
+        lili_id_open.value = null;
+        location.replace('/index.html');
+    }
 </script>
 
 <div class="flex h-[600px] w-[560px] flex-col overflow-hidden text-base-content">
@@ -77,7 +85,15 @@
         {#if is_reopening}
             <!-- Empty for a moment, so that the save view does not flash. -->
         {:else if account}
-            {@render children()}
+            <svelte:boundary onerror={(error) => console.warn(error)}>
+                {@render children()}
+                {#snippet failed()}
+                    <div class="flex flex-col items-start gap-6 p-6">
+                        <h1 class="text-xl font-bold">LinkLink cannot show this</h1>
+                        <button type="button" class="btn" onclick={start_again}>Go to “Save page”</button>
+                    </div>
+                {/snippet}
+            </svelte:boundary>
         {:else if account_status.is_checked}
             <LoginView />
         {:else}

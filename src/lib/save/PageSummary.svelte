@@ -22,7 +22,7 @@
     <Favicon url={page.url} />
     <div class="flex min-w-0 grow flex-col gap-1">
         <p class={['leading-snug wrap-anywhere', error ? 'line-clamp-1' : 'line-clamp-2']} title={page.name}>
-            {page.name ?? address}
+            {page.name ?? (address || 'Unknown page')}
         </p>
         {#if error}
             <ErrorText text={error} />
