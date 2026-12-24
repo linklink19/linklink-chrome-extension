@@ -4,7 +4,7 @@
     import { onMount, untrack } from 'svelte';
     import { ApiError, BookmarkService, type LiliOutput, LiliService } from '$lib/api/openapi';
     import { error_text, with_time_limit } from '$lib/api_request';
-    import { WEBSITE_URL } from '$lib/constants';
+    import { WEBSITE_NAME, WEBSITE_URL } from '$lib/constants';
     import ButtonSpinner from '$lib/dialog/ButtonSpinner.svelte';
     import ConfirmDialog from '$lib/dialog/ConfirmDialog.svelte';
     import ErrorText from '$lib/dialog/ErrorText.svelte';
@@ -84,7 +84,7 @@
             {
                 items: [
                     {
-                        label: 'Open on linklink.ink',
+                        label: `Open on ${WEBSITE_NAME}`,
                         icon: 'fa-solid fa-arrow-up-right-from-square',
                         onselect: () => chrome.tabs.create({ url: `${WEBSITE_URL}/lili/${list.id}` })
                     },

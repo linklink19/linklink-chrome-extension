@@ -3,7 +3,7 @@
     import { onMount } from 'svelte';
     import { error_text } from '$lib/api_request';
     import ErrorText from '$lib/dialog/ErrorText.svelte';
-    import { WEBSITE_URL } from '$lib/constants';
+    import { WEBSITE_NAME, WEBSITE_URL } from '$lib/constants';
     import { account_check } from './account_check.svelte';
 
     let error = $state('');
@@ -28,7 +28,7 @@
             lists.
         </p>
         <div class="flex gap-2">
-            <a class="btn btn-main" href="{WEBSITE_URL}/login" target="_blank">Log in on linklink.ink</a>
+            <a class="btn btn-main" href="{WEBSITE_URL}/login" target="_blank">Log in on {WEBSITE_NAME}</a>
             <a class="btn btn-ghost" href={WEBSITE_URL} target="_blank">See the website</a>
         </div>
     {/if}

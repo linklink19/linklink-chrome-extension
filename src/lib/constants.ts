@@ -1,5 +1,4 @@
-// export const API_URL = 'http://localhost:8000';
-// export const WEBSITE_URL = 'http://localhost:8080';
-
-export const API_URL = 'https://api.linklink.ink';
-export const WEBSITE_URL = 'https://linklink.ink';
+// `site.js` has the addresses.
+export const API_URL = __API_URL__;
+export const WEBSITE_URL = __WEBSITE_URL__;
+export const WEBSITE_NAME = new URL(WEBSITE_URL).host;

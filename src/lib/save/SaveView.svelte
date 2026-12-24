@@ -4,7 +4,7 @@
     import { account_check } from '$lib/account/account_check.svelte';
     import { LiliService, type LiliOutput, type ListTarget, type Suggestion } from '$lib/api/openapi';
     import { error_text, with_time_limit } from '$lib/api_request';
-    import { WEBSITE_URL } from '$lib/constants';
+    import { WEBSITE_NAME, WEBSITE_URL } from '$lib/constants';
     import ButtonSpinner from '$lib/dialog/ButtonSpinner.svelte';
     import ErrorText from '$lib/dialog/ErrorText.svelte';
     import { inbox_get, links_move, type MoveTarget } from './inbox_api';
@@ -221,7 +221,7 @@
                         class="min-w-0 truncate rounded-sm font-bold underline-offset-4 hover:underline"
                         href="{WEBSITE_URL}/lili/{list.id}"
                         target="_blank"
-                        title="Open {list.is_inbox ? 'your inbox' : list.name} on linklink.ink"
+                        title="Open {list.is_inbox ? 'your inbox' : list.name} on {WEBSITE_NAME}"
                     >
                         {list.is_inbox ? 'your inbox' : list.name}
                     </a>

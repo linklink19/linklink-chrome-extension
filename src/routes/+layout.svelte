@@ -8,7 +8,7 @@
     import Avatar from '$lib/account/Avatar.svelte';
     import LoginView from '$lib/account/LoginView.svelte';
     import Logo3 from '$lib/components/logo/logo3.svelte';
-    import { WEBSITE_URL } from '$lib/constants';
+    import { WEBSITE_NAME, WEBSITE_URL } from '$lib/constants';
     import { account_info_store } from '$lib/stores.svelte';
     import type { LayoutProps } from './$types';
 
@@ -34,7 +34,7 @@
                 class="flex h-11 items-center rounded-field px-3 hover:bg-neutral"
                 href={WEBSITE_URL}
                 target="_blank"
-                title="Open linklink.ink"
+                title="Open {WEBSITE_NAME}"
                 aria-label="LinkLink, open the website"
             >
                 <Logo3 />
