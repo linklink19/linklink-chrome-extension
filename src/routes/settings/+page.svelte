@@ -47,20 +47,28 @@
     }
 </script>
 
-{#snippet setting(id: string, name: string, text: string, control: Snippet)}
-    <div class="flex min-h-11 items-center justify-between gap-4">
-        <div class="flex min-w-0 flex-col gap-1">
-            <p id="{id}-name">{name}</p>
-            <p id="{id}-text" class="text-sm text-base-content/70">{text}</p>
-        </div>
-        <div class="flex shrink-0 items-center gap-3">{@render control()}</div>
-    </div>
+<!-- A `label` makes the complete row a part of its control. Its background has 8 px around the content (SE-2). -->
+{#snippet setting(tag: 'label' | 'div', id: string, name: string, text: string, control: Snippet)}
+    <svelte:element
+        this={tag}
+        class={[
+            'flex min-h-11 items-center justify-between gap-4',
+            tag === 'label' && '-m-2 cursor-pointer rounded-box p-2 hover:bg-base-200'
+        ]}
+    >
+        <span class="flex min-w-0 flex-col gap-1">
+            <span id="{id}-name">{name}</span>
+            <span id="{id}-text" class="text-sm text-base-content/70">{text}</span>
+        </span>
+        <span class="flex shrink-0 items-center gap-3">{@render control()}</span>
+    </svelte:element>
 {/snippet}
 
 {#snippet save_mode_control()}
     <input
         type="checkbox"
         class={['toggle', save_mode === null && 'invisible']}
+        disabled={save_mode === null}
         checked={save_mode === AUTOMATIC}
         aria-labelledby="save-mode-name"
         aria-describedby="save-mode-text"
@@ -96,12 +104,13 @@
 
     <section class="flex flex-col gap-6" aria-label="Saving">
         {@render setting(
+            'label',
             'save-mode',
             'Move links without asking',
             'New links go directly to the list that fits.',
             save_mode_control
         )}
-        {@render setting('shortcut', 'Shortcut', 'Saves the page to your inbox.', shortcut_control)}
+        {@render setting('div', 'shortcut', 'Shortcut', 'Saves the page to your inbox.', shortcut_control)}
         <ErrorText text={error} />
     </section>
 </div>
