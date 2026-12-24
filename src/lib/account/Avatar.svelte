@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { AccountInfo } from '$lib/api/openapi';
 
-    let { account }: { account: AccountInfo } = $props();
+    let { account, size = 'size-8' }: { account: AccountInfo; size?: 'size-8' | 'size-11' } = $props();
 
     let has_error = $state(false);
     const initials = $derived(
@@ -13,12 +13,17 @@
     );
 </script>
 
-<span class="flex size-8 items-center justify-center overflow-hidden rounded-full bg-base-200 text-xs uppercase">
+<span
+    class={[
+        'flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-base-200 text-xs uppercase',
+        size
+    ]}
+>
     {#if account.profile_picture_url && !has_error}
         <img
             src={account.profile_picture_url}
             alt=""
-            class="size-8"
+            class={size}
             referrerpolicy="no-referrer"
             onerror={() => (has_error = true)}
         />
