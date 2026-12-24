@@ -8,27 +8,6 @@ import { OpenAPI } from '../core/OpenAPI';
 import { request as __request } from '../core/request';
 export class WebService {
     /**
-     * Get Title
-     * @returns string Successful Response
-     * @throws ApiError
-     */
-    public static webInfoTitleGet({
-        url,
-    }: {
-        url: string,
-    }): CancelablePromise<string> {
-        return __request(OpenAPI, {
-            method: 'GET',
-            url: '/web/info/title',
-            query: {
-                'url': url,
-            },
-            errors: {
-                422: `Validation Error`,
-            },
-        });
-    }
-    /**
      * Get Link Autofill
      * @returns LinkAutoFill Successful Response
      * @throws ApiError
@@ -41,6 +20,27 @@ export class WebService {
         return __request(OpenAPI, {
             method: 'GET',
             url: '/web/info/autofill',
+            query: {
+                'url': url,
+            },
+            errors: {
+                422: `Validation Error`,
+            },
+        });
+    }
+    /**
+     * Get Title
+     * @returns string Successful Response
+     * @throws ApiError
+     */
+    public static webInfoTitleGet({
+        url,
+    }: {
+        url: string,
+    }): CancelablePromise<string> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/web/info/title',
             query: {
                 'url': url,
             },

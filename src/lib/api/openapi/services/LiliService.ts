@@ -10,32 +10,6 @@ import { OpenAPI } from '../core/OpenAPI';
 import { request as __request } from '../core/request';
 export class LiliService {
     /**
-     *  Create
-     * Create a new LinkLink.
-     * @returns LiliOutput Successful Response
-     * @throws ApiError
-     */
-    public static liliPost({
-        requestBody,
-        authToken,
-    }: {
-        requestBody: LiliInput,
-        authToken?: (string | null),
-    }): CancelablePromise<LiliOutput> {
-        return __request(OpenAPI, {
-            method: 'POST',
-            url: '/lili/',
-            cookies: {
-                'auth_token': authToken,
-            },
-            body: requestBody,
-            mediaType: 'application/json',
-            errors: {
-                422: `Validation Error`,
-            },
-        });
-    }
-    /**
      *  Read
      * @returns LiliOutput Successful Response
      * @throws ApiError
@@ -80,6 +54,32 @@ export class LiliService {
         });
     }
     /**
+     *  Create
+     * Create a new LinkLink.
+     * @returns LiliOutput Successful Response
+     * @throws ApiError
+     */
+    public static liliPost({
+        requestBody,
+        authToken,
+    }: {
+        requestBody: LiliInput,
+        authToken?: (string | null),
+    }): CancelablePromise<LiliOutput> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/lili/',
+            cookies: {
+                'auth_token': authToken,
+            },
+            body: requestBody,
+            mediaType: 'application/json',
+            errors: {
+                422: `Validation Error`,
+            },
+        });
+    }
+    /**
      *  Update
      * @returns LiliOutput Successful Response
      * @throws ApiError
@@ -110,6 +110,32 @@ export class LiliService {
         });
     }
     /**
+     *  Get By Id
+     * @returns LiliInfo Successful Response
+     * @throws ApiError
+     */
+    public static liliInfoIdGet({
+        id,
+        authToken,
+    }: {
+        id: string,
+        authToken?: (string | null),
+    }): CancelablePromise<LiliInfo> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/lili/info/{id}',
+            path: {
+                'id': id,
+            },
+            cookies: {
+                'auth_token': authToken,
+            },
+            errors: {
+                422: `Validation Error`,
+            },
+        });
+    }
+    /**
      *  Read Random
      * Get a single random Linklink
      * @returns any Successful Response
@@ -123,32 +149,6 @@ export class LiliService {
         return __request(OpenAPI, {
             method: 'GET',
             url: '/lili/random',
-            cookies: {
-                'auth_token': authToken,
-            },
-            errors: {
-                422: `Validation Error`,
-            },
-        });
-    }
-    /**
-     *  Read By Id
-     * @returns LiliOutput Successful Response
-     * @throws ApiError
-     */
-    public static liliIdGet({
-        id,
-        authToken,
-    }: {
-        id: string,
-        authToken?: (string | null),
-    }): CancelablePromise<LiliOutput> {
-        return __request(OpenAPI, {
-            method: 'GET',
-            url: '/lili/{id}',
-            path: {
-                'id': id,
-            },
             cookies: {
                 'auth_token': authToken,
             },
@@ -184,20 +184,20 @@ export class LiliService {
         });
     }
     /**
-     *  Get By Id
-     * @returns LiliInfo Successful Response
+     *  Read By Id
+     * @returns LiliOutput Successful Response
      * @throws ApiError
      */
-    public static liliInfoIdGet({
+    public static liliIdGet({
         id,
         authToken,
     }: {
         id: string,
         authToken?: (string | null),
-    }): CancelablePromise<LiliInfo> {
+    }): CancelablePromise<LiliOutput> {
         return __request(OpenAPI, {
             method: 'GET',
-            url: '/lili/info/{id}',
+            url: '/lili/{id}',
             path: {
                 'id': id,
             },

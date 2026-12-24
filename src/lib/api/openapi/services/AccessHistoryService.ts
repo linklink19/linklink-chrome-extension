@@ -8,6 +8,27 @@ import { OpenAPI } from '../core/OpenAPI';
 import { request as __request } from '../core/request';
 export class AccessHistoryService {
     /**
+     *  Read Access History
+     * @returns string Successful Response
+     * @throws ApiError
+     */
+    public static accessHistoryLiliGet({
+        authToken,
+    }: {
+        authToken?: (string | null),
+    }): CancelablePromise<Array<string>> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/access-history/lili',
+            cookies: {
+                'auth_token': authToken,
+            },
+            errors: {
+                422: `Validation Error`,
+            },
+        });
+    }
+    /**
      *  Post
      * @returns any Successful Response
      * @throws ApiError
@@ -25,27 +46,6 @@ export class AccessHistoryService {
             path: {
                 'lili_id': liliId,
             },
-            cookies: {
-                'auth_token': authToken,
-            },
-            errors: {
-                422: `Validation Error`,
-            },
-        });
-    }
-    /**
-     *  Read Access History
-     * @returns string Successful Response
-     * @throws ApiError
-     */
-    public static accessHistoryLiliGet({
-        authToken,
-    }: {
-        authToken?: (string | null),
-    }): CancelablePromise<Array<string>> {
-        return __request(OpenAPI, {
-            method: 'GET',
-            url: '/access-history/lili',
             cookies: {
                 'auth_token': authToken,
             },

@@ -3,12 +3,12 @@
 /* tslint:disable */
 /* eslint-disable */
 export type Link = {
+    description: string;
     id: string;
+    is_section?: boolean;
     lili_id: string;
+    name: string;
     order_in_list: number;
     url: (string | null);
-    name: string;
-    description: string;
-    is_section?: boolean;
 };
 

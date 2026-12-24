@@ -9,79 +9,6 @@ import { OpenAPI } from '../core/OpenAPI';
 import { request as __request } from '../core/request';
 export class AuthService {
     /**
-     * Get Login Url
-     * @returns string Successful Response
-     * @throws ApiError
-     */
-    public static authGoogleLoginGet(): CancelablePromise<string> {
-        return __request(OpenAPI, {
-            method: 'GET',
-            url: '/auth/google/login',
-        });
-    }
-    /**
-     * Verify Authorization
-     * @returns AccountInfo Successful Response
-     * @throws ApiError
-     */
-    public static authGoogleAuthPost({
-        requestBody,
-    }: {
-        requestBody: AuthProviderResponse,
-    }): CancelablePromise<AccountInfo> {
-        return __request(OpenAPI, {
-            method: 'POST',
-            url: '/auth/google/auth',
-            body: requestBody,
-            mediaType: 'application/json',
-            errors: {
-                422: `Validation Error`,
-            },
-        });
-    }
-    /**
-     * Get Login Url
-     * @returns string Successful Response
-     * @throws ApiError
-     */
-    public static authGithubLoginGet(): CancelablePromise<string> {
-        return __request(OpenAPI, {
-            method: 'GET',
-            url: '/auth/github/login',
-        });
-    }
-    /**
-     * Verify Authorization
-     * @returns AccountInfo Successful Response
-     * @throws ApiError
-     */
-    public static authGithubAuthPost({
-        requestBody,
-    }: {
-        requestBody: AuthProviderResponse,
-    }): CancelablePromise<AccountInfo> {
-        return __request(OpenAPI, {
-            method: 'POST',
-            url: '/auth/github/auth',
-            body: requestBody,
-            mediaType: 'application/json',
-            errors: {
-                422: `Validation Error`,
-            },
-        });
-    }
-    /**
-     * Logout
-     * @returns any Successful Response
-     * @throws ApiError
-     */
-    public static authLogoutPost(): CancelablePromise<any> {
-        return __request(OpenAPI, {
-            method: 'POST',
-            url: '/auth/logout',
-        });
-    }
-    /**
      * Check Auth
      * @returns any Successful Response
      * @throws ApiError
@@ -103,25 +30,20 @@ export class AuthService {
         });
     }
     /**
-     * Refresh Tokens
-     * Refreshes the access and refresh token cookies, if it's a good idea.
-     *
-     * This endpoint does not return anything nor throw errors, it just refreshes the cookies if relevant.
+     * Expire All
+     * Dev endpoint to expire all tokens.
      * @returns any Successful Response
      * @throws ApiError
      */
-    public static authRefreshTokensPost({
-        refreshToken,
+    public static authExpireAllPost({
         authToken,
     }: {
-        refreshToken?: (string | null),
         authToken?: (string | null),
     }): CancelablePromise<any> {
         return __request(OpenAPI, {
             method: 'POST',
-            url: '/auth/refresh-tokens',
+            url: '/auth/expire-all',
             cookies: {
-                'refresh_token': refreshToken,
                 'auth_token': authToken,
             },
             errors: {
@@ -152,20 +74,98 @@ export class AuthService {
         });
     }
     /**
-     * Expire All
-     * Dev endpoint to expire all tokens.
+     * Verify Authorization
+     * @returns AccountInfo Successful Response
+     * @throws ApiError
+     */
+    public static authGithubAuthPost({
+        requestBody,
+    }: {
+        requestBody: AuthProviderResponse,
+    }): CancelablePromise<AccountInfo> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/auth/github/auth',
+            body: requestBody,
+            mediaType: 'application/json',
+            errors: {
+                422: `Validation Error`,
+            },
+        });
+    }
+    /**
+     * Get Login Url
+     * @returns string Successful Response
+     * @throws ApiError
+     */
+    public static authGithubLoginGet(): CancelablePromise<string> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/auth/github/login',
+        });
+    }
+    /**
+     * Verify Authorization
+     * @returns AccountInfo Successful Response
+     * @throws ApiError
+     */
+    public static authGoogleAuthPost({
+        requestBody,
+    }: {
+        requestBody: AuthProviderResponse,
+    }): CancelablePromise<AccountInfo> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/auth/google/auth',
+            body: requestBody,
+            mediaType: 'application/json',
+            errors: {
+                422: `Validation Error`,
+            },
+        });
+    }
+    /**
+     * Get Login Url
+     * @returns string Successful Response
+     * @throws ApiError
+     */
+    public static authGoogleLoginGet(): CancelablePromise<string> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/auth/google/login',
+        });
+    }
+    /**
+     * Logout
      * @returns any Successful Response
      * @throws ApiError
      */
-    public static authExpireAllPost({
+    public static authLogoutPost(): CancelablePromise<any> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/auth/logout',
+        });
+    }
+    /**
+     * Refresh Tokens
+     * Refreshes the access and refresh token cookies, if it's a good idea.
+     *
+     * This endpoint does not return anything nor throw errors, it just refreshes the cookies if relevant.
+     * @returns any Successful Response
+     * @throws ApiError
+     */
+    public static authRefreshTokensPost({
+        refreshToken,
         authToken,
     }: {
+        refreshToken?: (string | null),
         authToken?: (string | null),
     }): CancelablePromise<any> {
         return __request(OpenAPI, {
             method: 'POST',
-            url: '/auth/expire-all',
+            url: '/auth/refresh-tokens',
             cookies: {
+                'refresh_token': refreshToken,
                 'auth_token': authToken,
             },
             errors: {

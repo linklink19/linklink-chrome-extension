@@ -3,8 +3,8 @@
 /* tslint:disable */
 /* eslint-disable */
 export type PermissionDisplay = {
-    username: string;
     permission: PermissionDisplay.permission;
+    username: string;
 };
 export namespace PermissionDisplay {
     export enum permission {

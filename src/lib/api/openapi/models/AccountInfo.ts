@@ -3,11 +3,11 @@
 /* tslint:disable */
 /* eslint-disable */
 export type AccountInfo = {
+    categorisation_credits: number;
     email: string;
     name: string;
-    username: string;
     profile_picture_url?: (string | null);
-    categorisation_credits: number;
     purchased_early_bird: boolean;
+    username: string;
 };
 

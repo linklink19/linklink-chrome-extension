@@ -1,5 +1,5 @@
-import type { LiliOutput } from '$lib/api/openapi';
-import { inbox_link_save, type LinkSaved } from './inbox_api';
+import type { LiliOutput, LinkSaved } from '$lib/api/openapi';
+import { inbox_link_save } from './inbox_api';
 import type { Page } from './page';
 import { saves_failed_add, saves_failed_remove } from './saves_failed';
 
@@ -18,5 +18,6 @@ export async function page_save(page: Page, inbox_load: () => Promise<LiliOutput
     const saved = await inbox_link_save(page);
     await saves_failed_remove(page);
     const is_old = inbox_before.links.some((link) => link.id === saved.link.id);
-    return { ...saved, page, inbox_id: inbox_before.id, is_old };
+    const page_named = { url: page.url, name: page.name ?? saved.link.name };
+    return { ...saved, page: page_named, inbox_id: inbox_before.id, is_old };
 }

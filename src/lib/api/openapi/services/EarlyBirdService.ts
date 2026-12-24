@@ -9,6 +9,27 @@ import { OpenAPI } from '../core/OpenAPI';
 import { request as __request } from '../core/request';
 export class EarlyBirdService {
     /**
+     *  Check Purchase
+     * @returns boolean Successful Response
+     * @throws ApiError
+     */
+    public static earlyBirdCheckPurchasePost({
+        authToken,
+    }: {
+        authToken?: (string | null),
+    }): CancelablePromise<boolean> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/early-bird/check-purchase',
+            cookies: {
+                'auth_token': authToken,
+            },
+            errors: {
+                422: `Validation Error`,
+            },
+        });
+    }
+    /**
      *  Get Early Bird Info
      * Returns the number of early bird tickets available and the price.
      * @returns EarlyBirdInfo Successful Response
@@ -34,27 +55,6 @@ export class EarlyBirdService {
         return __request(OpenAPI, {
             method: 'GET',
             url: '/early-bird/paddle-info',
-            cookies: {
-                'auth_token': authToken,
-            },
-            errors: {
-                422: `Validation Error`,
-            },
-        });
-    }
-    /**
-     *  Check Purchase
-     * @returns boolean Successful Response
-     * @throws ApiError
-     */
-    public static earlyBirdCheckPurchasePost({
-        authToken,
-    }: {
-        authToken?: (string | null),
-    }): CancelablePromise<boolean> {
-        return __request(OpenAPI, {
-            method: 'POST',
-            url: '/early-bird/check-purchase',
             cookies: {
                 'auth_token': authToken,
             },

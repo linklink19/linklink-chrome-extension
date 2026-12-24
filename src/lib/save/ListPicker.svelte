@@ -1,9 +1,10 @@
 <!-- Finds a list by a part of its name, or makes a new one: the ARIA pattern "combobox" with a list that is always open. -->
 <script lang="ts">
     import { onMount } from 'svelte';
+    import type { InboxTarget } from '$lib/api/openapi';
     import { error_text } from '$lib/api_request';
     import ErrorText from '$lib/dialog/ErrorText.svelte';
-    import { inbox_targets_get, type InboxTarget, type MoveTarget } from './inbox_api';
+    import { inbox_targets_get, type MoveTarget } from './inbox_api';
     import { lists_match, name_is_same } from './list_match';
 
     interface Props {

@@ -2,12 +2,12 @@
 <script lang="ts">
     import { onMount, tick, untrack } from 'svelte';
     import { account_check } from '$lib/account/account_check.svelte';
-    import { LiliService, type LiliOutput } from '$lib/api/openapi';
+    import { LiliService, type LiliOutput, type ListTarget, type Suggestion } from '$lib/api/openapi';
     import { error_text, with_time_limit } from '$lib/api_request';
     import { WEBSITE_URL } from '$lib/constants';
     import ButtonSpinner from '$lib/dialog/ButtonSpinner.svelte';
     import ErrorText from '$lib/dialog/ErrorText.svelte';
-    import { inbox_get, links_move, type ListTarget, type MoveTarget, type Suggestion } from './inbox_api';
+    import { inbox_get, links_move, type MoveTarget } from './inbox_api';
     import ListPicker from './ListPicker.svelte';
     import { type Page, page_can_be_saved } from './page';
     import { page_save, type PageSaved } from './page_save';

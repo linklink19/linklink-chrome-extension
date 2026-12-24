@@ -7,25 +7,26 @@ import { OpenAPI } from '../core/OpenAPI';
 import { request as __request } from '../core/request';
 export class TestService {
     /**
-     * Redirect
+     * Commit
+     * The Git commit of this server, or null when it is not known.
      * @returns any Successful Response
      * @throws ApiError
      */
-    public static testRedirectGet(): CancelablePromise<any> {
+    public static testCommitGet(): CancelablePromise<(string | null)> {
         return __request(OpenAPI, {
             method: 'GET',
-            url: '/test/redirect',
+            url: '/test/commit',
         });
     }
     /**
-     * Str Response
+     * Get Cookie
      * @returns any Successful Response
      * @throws ApiError
      */
-    public static testStrResponseGet(): CancelablePromise<any> {
+    public static testGetCookieGet(): CancelablePromise<any> {
         return __request(OpenAPI, {
             method: 'GET',
-            url: '/test/str-response',
+            url: '/test/get-cookie',
         });
     }
     /**
@@ -48,6 +49,29 @@ export class TestService {
         return __request(OpenAPI, {
             method: 'GET',
             url: '/test/not-found',
+        });
+    }
+    /**
+     * Ping
+     * Return the full request with headers and everything
+     * @returns any Successful Response
+     * @throws ApiError
+     */
+    public static testPingGet(): CancelablePromise<any> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/test/ping',
+        });
+    }
+    /**
+     * Redirect
+     * @returns any Successful Response
+     * @throws ApiError
+     */
+    public static testRedirectGet(): CancelablePromise<any> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/test/redirect',
         });
     }
     /**
@@ -78,26 +102,14 @@ export class TestService {
         });
     }
     /**
-     * Get Cookie
+     * Str Response
      * @returns any Successful Response
      * @throws ApiError
      */
-    public static testGetCookieGet(): CancelablePromise<any> {
+    public static testStrResponseGet(): CancelablePromise<any> {
         return __request(OpenAPI, {
             method: 'GET',
-            url: '/test/get-cookie',
-        });
-    }
-    /**
-     * Ping
-     * Return the full request with headers and everything
-     * @returns any Successful Response
-     * @throws ApiError
-     */
-    public static testPingGet(): CancelablePromise<any> {
-        return __request(OpenAPI, {
-            method: 'GET',
-            url: '/test/ping',
+            url: '/test/str-response',
         });
     }
 }

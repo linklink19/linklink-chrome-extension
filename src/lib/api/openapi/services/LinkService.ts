@@ -3,11 +3,38 @@
 /* tslint:disable */
 /* eslint-disable */
 import type { Link } from '../models/Link';
+import type { LinksMove } from '../models/LinksMove';
+import type { LinksMoved } from '../models/LinksMoved';
 import type { LiPosition } from '../models/LiPosition';
 import type { CancelablePromise } from '../core/CancelablePromise';
 import { OpenAPI } from '../core/OpenAPI';
 import { request as __request } from '../core/request';
 export class LinkService {
+    /**
+     *  Delete
+     * @returns string Successful Response
+     * @throws ApiError
+     */
+    public static linkDelete({
+        requestBody,
+        authToken,
+    }: {
+        requestBody: Array<string>,
+        authToken?: (string | null),
+    }): CancelablePromise<Array<string>> {
+        return __request(OpenAPI, {
+            method: 'DELETE',
+            url: '/link/',
+            cookies: {
+                'auth_token': authToken,
+            },
+            body: requestBody,
+            mediaType: 'application/json',
+            errors: {
+                422: `Validation Error`,
+            },
+        });
+    }
     /**
      *  Create
      * @returns Link Successful Response
@@ -64,20 +91,21 @@ export class LinkService {
         });
     }
     /**
-     *  Delete
-     * @returns string Successful Response
+     *  Move
+     * Move links to the end of a list, or to a new private list. All links move, or none.
+     * @returns LinksMoved Successful Response
      * @throws ApiError
      */
-    public static linkDelete({
+    public static linkMovePost({
         requestBody,
         authToken,
     }: {
-        requestBody: Array<string>,
+        requestBody: LinksMove,
         authToken?: (string | null),
-    }): CancelablePromise<Array<string>> {
+    }): CancelablePromise<LinksMoved> {
         return __request(OpenAPI, {
-            method: 'DELETE',
-            url: '/link/',
+            method: 'POST',
+            url: '/link/move',
             cookies: {
                 'auth_token': authToken,
             },

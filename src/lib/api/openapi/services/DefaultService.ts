@@ -19,14 +19,14 @@ export class DefaultService {
         });
     }
     /**
-     * Session
+     * Debug
      * @returns any Successful Response
      * @throws ApiError
      */
-    public static sessionGet(): CancelablePromise<any> {
+    public static debugGet(): CancelablePromise<any> {
         return __request(OpenAPI, {
             method: 'GET',
-            url: '/session',
+            url: '/debug',
         });
     }
     /**
@@ -41,14 +41,14 @@ export class DefaultService {
         });
     }
     /**
-     * Debug
+     * Session
      * @returns any Successful Response
      * @throws ApiError
      */
-    public static debugGet(): CancelablePromise<any> {
+    public static sessionGet(): CancelablePromise<any> {
         return __request(OpenAPI, {
             method: 'GET',
-            url: '/debug',
+            url: '/session',
         });
     }
     /**

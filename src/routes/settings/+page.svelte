@@ -2,14 +2,15 @@
     import { onMount } from 'svelte';
     import { account_forget } from '$lib/account/account_check.svelte';
     import Avatar from '$lib/account/Avatar.svelte';
+    import { AccountSettings } from '$lib/api/openapi';
     import { error_text } from '$lib/api_request';
     import { WEBSITE_URL } from '$lib/constants';
     import ErrorText from '$lib/dialog/ErrorText.svelte';
-    import { account_settings_get, account_settings_save, type AccountSettings } from '$lib/save/inbox_api';
+    import { account_settings_get, account_settings_save } from '$lib/save/inbox_api';
     import { account_info_store } from '$lib/stores.svelte';
 
     const account = $derived(account_info_store.value);
-    let save_mode = $state<AccountSettings['save_mode'] | null>(null);
+    let save_mode = $state<AccountSettings.save_mode | null>(null);
     let shortcut = $state<string | null>(null);
     let error = $state('');
 
@@ -26,9 +27,11 @@
         }
     });
 
+    const { CONFIRM, AUTOMATIC } = AccountSettings.save_mode;
+
     async function save_mode_toggle() {
         const before = save_mode;
-        save_mode = before === 'automatic' ? 'confirm' : 'automatic';
+        save_mode = before === AUTOMATIC ? CONFIRM : AUTOMATIC;
         error = '';
         try {
             ({ save_mode } = await account_settings_save({ save_mode }));
@@ -53,7 +56,7 @@
             <input
                 type="checkbox"
                 class={['toggle', save_mode === null && 'invisible']}
-                checked={save_mode === 'automatic'}
+                checked={save_mode === AUTOMATIC}
                 aria-describedby="save-mode-hint"
                 onchange={save_mode_toggle}
             />

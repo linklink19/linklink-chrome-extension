@@ -4,10 +4,10 @@
 /* eslint-disable */
 import type { Link } from './Link';
 export type LiliInput = {
-    id: string;
-    name: string;
     description: string;
+    id: string;
     links: Array<Link>;
+    name: string;
     public_access: boolean;
     unlisted: boolean;
 };

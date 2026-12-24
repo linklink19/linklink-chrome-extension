@@ -19,6 +19,7 @@ export async function with_time_limit<T>(request: CancelablePromise<T>): Promise
 export function error_text(error: unknown): string {
     console.warn(error);
     if (!(error instanceof ApiError)) return 'LinkLink cannot be reached. Check your connection, then try again.';
+    if (error.status === 400) return 'LinkLink does not accept this address or name. Change it, then try again.';
     if (error.status === 401) return 'You are not logged in any more. Open the extension again to log in.';
     if (error.status === 403) return 'You do not have the permission to change this list.';
     if (error.status === 404) return 'This does not exist any more. Open the extension again to see the current state.';

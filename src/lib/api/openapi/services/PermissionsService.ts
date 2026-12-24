@@ -8,23 +8,21 @@ import { OpenAPI } from '../core/OpenAPI';
 import { request as __request } from '../core/request';
 export class PermissionsService {
     /**
-     *  Set Permission
+     *  Delete Permission
      * @returns any Successful Response
      * @throws ApiError
      */
-    public static permissionsPost({
+    public static permissionsDelete({
         liliId,
         targetUser,
-        permission = 'view',
         authToken,
     }: {
         liliId: string,
         targetUser: string,
-        permission?: 'owner' | 'admin' | 'edit_permissions' | 'edit' | 'view',
         authToken?: (string | null),
     }): CancelablePromise<any> {
         return __request(OpenAPI, {
-            method: 'POST',
+            method: 'DELETE',
             url: '/permissions/',
             cookies: {
                 'auth_token': authToken,
@@ -32,7 +30,6 @@ export class PermissionsService {
             query: {
                 'lili_id': liliId,
                 'target_user': targetUser,
-                'permission': permission,
             },
             errors: {
                 422: `Validation Error`,
@@ -66,21 +63,23 @@ export class PermissionsService {
         });
     }
     /**
-     *  Delete Permission
+     *  Set Permission
      * @returns any Successful Response
      * @throws ApiError
      */
-    public static permissionsDelete({
+    public static permissionsPost({
         liliId,
         targetUser,
+        permission = 'view',
         authToken,
     }: {
         liliId: string,
         targetUser: string,
+        permission?: 'owner' | 'admin' | 'edit_permissions' | 'edit' | 'view',
         authToken?: (string | null),
     }): CancelablePromise<any> {
         return __request(OpenAPI, {
-            method: 'DELETE',
+            method: 'POST',
             url: '/permissions/',
             cookies: {
                 'auth_token': authToken,
@@ -88,10 +87,22 @@ export class PermissionsService {
             query: {
                 'lili_id': liliId,
                 'target_user': targetUser,
+                'permission': permission,
             },
             errors: {
                 422: `Validation Error`,
             },
+        });
+    }
+    /**
+     *  Get
+     * @returns number Successful Response
+     * @throws ApiError
+     */
+    public static permissionsPermissionsHierarchyGet(): CancelablePromise<Record<string, number>> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/permissions/permissions-hierarchy',
         });
     }
     /**
@@ -118,17 +129,6 @@ export class PermissionsService {
             errors: {
                 422: `Validation Error`,
             },
-        });
-    }
-    /**
-     *  Get
-     * @returns number Successful Response
-     * @throws ApiError
-     */
-    public static permissionsPermissionsHierarchyGet(): CancelablePromise<Record<string, number>> {
-        return __request(OpenAPI, {
-            method: 'GET',
-            url: '/permissions/permissions-hierarchy',
         });
     }
 }
