@@ -7,7 +7,9 @@ import typescript from 'typescript-eslint';
 import svelteConfig from './svelte.config.js';
 
 export default typescript.config(
-    { ignores: ['.svelte-kit/', 'build/', 'build-dev/', 'node_modules/', 'src/lib/api/openapi/'] },
+    {
+        ignores: ['.claude/worktrees/', '.svelte-kit/', 'build/', 'build-dev/', 'node_modules/', 'src/lib/api/openapi/']
+    },
     js.configs.recommended,
     ...typescript.configs.recommended,
     ...svelte.configs.recommended,
