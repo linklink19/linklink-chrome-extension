@@ -70,7 +70,7 @@
         untrack(() => {
             if (has_error) return 'Your browser did not answer. Close this window, then open it again.';
             // Also true while a save by the shortcut runs.
-            return pages_failed.some(({ url }) => url === page.url) ? 'This page is not saved yet.' : '';
+            return pages_failed.some(({ url }) => url === page.url) ? 'This website is not saved yet.' : '';
         })
     );
     let inbox_button = $state<InboxButton>();
@@ -185,7 +185,7 @@
             }
             place = null;
             suggestion = null;
-            status = 'The page is not saved any more';
+            status = 'The website is not saved any more';
             if (list.is_inbox) return;
             lists.links_count_change(list, -1);
             const has_others = list_now?.links.some(({ id }) => id !== link_id);
@@ -261,7 +261,7 @@
 </script>
 
 <div class="flex h-full flex-col p-6 pt-4 pb-3">
-    <h1 class="sr-only">Save this page</h1>
+    <h1 class="sr-only">Save this website</h1>
     <PageSummary {page} {error}>
         {#snippet action()}
             {#if can_be_saved}
@@ -297,7 +297,7 @@
             />
         {:else if page.url !== ''}
             <p class="leading-relaxed text-base-content/70">
-                This page belongs to your browser or your computer, so a link to it is not useful. Open a website, then
+                This tab belongs to your browser or your computer, so a link to it is not useful. Open a website, then
                 save it here.
             </p>
         {/if}

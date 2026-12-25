@@ -45,14 +45,14 @@
                 href={WEBSITE_URL}
                 target="_blank"
                 title="Open {WEBSITE_NAME}"
-                aria-label="LinkLink, open the website"
+                aria-label="LinkLink, open linklink.ink"
             >
                 <Logo3 />
             </a>
         {:else}
             <a class="flex h-10 items-center gap-2 rounded-field px-4 hover:bg-neutral" href={path_back}>
                 <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
-                {path_back === '/' ? 'Save page' : 'Your lists'}
+                {path_back === '/' ? 'Save website' : 'Your lists'}
             </a>
         {/if}
         {#if account}
@@ -92,7 +92,7 @@
                 {#snippet failed()}
                     <div class="flex flex-col items-start gap-6 p-6">
                         <h1 class="text-xl font-bold">LinkLink cannot show this</h1>
-                        <button type="button" class="btn" onclick={start_again}>Go to “Save page”</button>
+                        <button type="button" class="btn" onclick={start_again}>Go to “Save website”</button>
                     </div>
                 {/snippet}
             </svelte:boundary>

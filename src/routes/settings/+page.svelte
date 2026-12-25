@@ -110,7 +110,7 @@
             'New links go directly to the list that fits.',
             save_mode_control
         )}
-        {@render setting('div', 'shortcut', 'Shortcut', 'Saves the page to your inbox.', shortcut_control)}
+        {@render setting('div', 'shortcut', 'Shortcut', 'Saves the website to your inbox.', shortcut_control)}
         <ErrorText text={error} />
     </section>
 </div>

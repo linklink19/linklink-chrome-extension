@@ -2,7 +2,7 @@
 
 A browser extension for [linklink.ink](https://linklink.ink/). Save and share lists of links, linklink.
 
-To save a page: open the popup and press Enter, use the shortcut (Alt+Shift+S), or right-click a page or a link.
+To save a website: open the popup and press Enter, use the shortcut (Alt+Shift+S), or right-click a website or a link.
 
 To check, `pnpm check`, `pnpm lint` and `pnpm test`.
 

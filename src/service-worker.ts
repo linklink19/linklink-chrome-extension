@@ -14,7 +14,7 @@ chrome.runtime.onInstalled.addListener(async () => {
     // Two entries, but Chrome shows one: a click on a link is not a click on the page.
     chrome.contextMenus.create({
         id: 'save_page',
-        title: 'Save page to your LinkLink inbox',
+        title: 'Save website to your LinkLink inbox',
         contexts: ['page'],
         documentUrlPatterns: WEB_PAGES
     });

@@ -160,7 +160,7 @@
                 onclick={() => !has_page && add(shown, [data.page_current])}
             >
                 <i class={['fa-solid', has_page ? 'fa-check text-success' : 'fa-plus']} aria-hidden="true"></i>
-                {has_page ? `This page is in ${list_text}` : 'Save this page here'}
+                {has_page ? `This website is in ${list_text}` : 'Save this website here'}
                 {#if is_adding}<ButtonSpinner />{/if}
             </button>
         {/if}

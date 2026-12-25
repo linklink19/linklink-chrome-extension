@@ -26,7 +26,7 @@
     -->
     <div class="flex min-w-0 grow flex-col gap-1.5 self-start pt-2.5 pr-3">
         <p class="truncate" title={page.name}>
-            {page.name ?? (address || 'Unknown page')}
+            {page.name ?? (address || 'Unknown website')}
         </p>
         {#if error}
             <ErrorText text={error} />

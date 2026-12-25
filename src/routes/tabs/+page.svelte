@@ -52,7 +52,7 @@
             <a bind:this={link_open} class="btn" href="{WEBSITE_URL}/lili/{list_id_saved}" target="_blank"
                 >Open the list</a
             >
-            <a class="btn btn-ghost" href="/">Back to this page</a>
+            <a class="btn btn-ghost" href="/">Back to this website</a>
         </div>
     {:else}
         <div class="flex min-h-0 grow flex-col gap-2">

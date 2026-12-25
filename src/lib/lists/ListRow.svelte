@@ -8,7 +8,7 @@
 
     interface Props {
         list: LiliOutput;
-        /** The page that "Save page here" adds. */
+        /** The page that "Save this website here" adds. */
         page: Page;
         onerror: (text: string) => void;
     }
@@ -66,9 +66,9 @@
     <button
         type="button"
         class={['size-10 shrink-0 rounded-selector', !has_page && 'hover:bg-base-300', !can_add && 'invisible']}
-        aria-label={has_page ? `This page is in ${list.name}` : `Save this page in ${list.name}`}
+        aria-label={has_page ? `This website is in ${list.name}` : `Save this website in ${list.name}`}
         aria-disabled={has_page}
-        title={has_page ? 'This page is in the list' : 'Save this page here'}
+        title={has_page ? 'This website is in the list' : 'Save this website here'}
         onclick={add}
     >
         {#if is_busy}

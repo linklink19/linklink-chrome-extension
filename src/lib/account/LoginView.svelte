@@ -22,14 +22,14 @@
         <ErrorText text={error} />
         <button type="button" class="btn btn-main" onclick={check}>Try again</button>
     {:else}
-        <h1 class="text-xl font-bold">Log in to save pages</h1>
+        <h1 class="text-xl font-bold">Log in to save websites</h1>
         <p class="leading-relaxed text-base-content/70">
-            LinkLink saves the page that you see with one click. Your links go to your inbox, and from there to your
+            LinkLink saves the website that you see with one click. Your links go to your inbox, and from there to your
             lists.
         </p>
         <div class="flex gap-2">
             <a class="btn btn-main" href="{WEBSITE_URL}/login" target="_blank">Log in on {WEBSITE_NAME}</a>
-            <a class="btn btn-ghost" href={WEBSITE_URL} target="_blank">See the website</a>
+            <a class="btn btn-ghost" href={WEBSITE_URL} target="_blank">See linklink.ink</a>
         </div>
     {/if}
 </div>

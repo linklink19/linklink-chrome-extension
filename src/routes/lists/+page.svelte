@@ -62,7 +62,7 @@
             </ul>
             {#if user_lilis.value.length >= LISTS_MAX}
                 <p class="px-2 py-2 text-sm text-base-content/70">
-                    These are {LISTS_MAX} of your lists. The website shows all of them.
+                    These are {LISTS_MAX} of your lists. See all of them on linklink.ink.
                 </p>
             {/if}
         {:else if query.trim() !== ''}
