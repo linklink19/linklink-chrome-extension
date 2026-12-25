@@ -35,6 +35,11 @@ chrome.commands.onCommand.addListener((command, tab) => {
     if (command === 'save_page' && tab) save(page_of_tab(tab));
 });
 
+// The website asks if the extension is installed. Chrome lets only the sites in `externally_connectable` ask.
+chrome.runtime.onMessageExternal.addListener((_message, _sender, answer) => {
+    answer(true);
+});
+
 /** The badge shows the result. The popup opens only if the user must decide something or cannot see the badge. */
 async function save(page: Page) {
     const guard_not_a_web_page = !page_can_be_saved(page);
