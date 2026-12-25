@@ -1,3 +1,7 @@
 # The Font Awesome install script only prints a message.
 allowBuilds:
     '@fortawesome/fontawesome-free': false
+
+# The adapter searches the whole repository and deletes manifests in other worktrees.
+patchedDependencies:
+    sveltekit-adapter-chrome-extension@2.0.1: patches/sveltekit-adapter-chrome-extension@2.0.1.patch

@@ -1,0 +1,6 @@
+diff --git a/index.js b/index.js
+--- a/index.js
++++ b/index.js
+@@ -35,2 +35,1 @@
+       await removeAppManifest(assets, builder.config.kit.appDir, builder.log);
+-      await removeAppManifest(".", assets, builder.log);
