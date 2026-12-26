@@ -7,21 +7,23 @@ import type { Link } from './Link';
  * Includes fields that cannot be edited by the user and fields that are specific to the user.
  */
 export type LiliOutput = {
-    bookmarked: boolean;
-    created_at: string;
-    description: string;
-    edited_at: string;
     id: string;
-    links: Array<Link>;
-    n_bookmarks: number;
-    n_links: number;
     name: string;
-    owner: string;
-    permission: LiliOutput.permission;
-    permissions: Array<'owner' | 'admin' | 'edit_permissions' | 'edit' | 'view'>;
+    description: string;
+    links: Array<Link>;
     public_access: boolean;
     unlisted: boolean;
+    owner: string;
+    edited_at: string;
+    created_at: string;
     updated_at: string;
+    n_bookmarks: number;
+    n_links: number;
+    permission: LiliOutput.permission;
+    permissions: Array<'owner' | 'admin' | 'edit_permissions' | 'edit' | 'view'>;
+    bookmarked: boolean;
+    pinned: boolean;
+    color: (string | null);
 };
 export namespace LiliOutput {
     export enum permission {

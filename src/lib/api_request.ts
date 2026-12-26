@@ -7,12 +7,16 @@ import { with_time_limit } from '$lib/time_limit';
 export const api_request = <T>(send: () => CancelablePromise<T>): Promise<T> =>
     login.request(() => with_time_limit(send()));
 
+/** The API refused a request. The message is for the user. */
+export class RefusedError extends Error {}
+
 const TEXT_LOGGED_OUT = 'You are not logged in any more. Open the extension again to log in.';
 
 /** Why a request failed and what the user can do, in one or two sentences. */
 export function error_text(error: unknown): string {
     console.warn(error);
     if (error instanceof LoginEndedError) return TEXT_LOGGED_OUT;
+    if (error instanceof RefusedError) return error.message;
     if (!(error instanceof ApiError)) return 'LinkLink cannot be reached. Check your connection, then try again.';
     if (error.status === 400) return 'LinkLink does not accept this address or name. Change it, then try again.';
     if (error.status === 401) return TEXT_LOGGED_OUT;

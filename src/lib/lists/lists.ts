@@ -4,17 +4,27 @@ import type { Page } from '$lib/save/page';
 import { inbox_get } from '$lib/save/inbox_api';
 import { inbox_store, user_lilis } from '$lib/stores.svelte';
 import { zero_uuid } from '$lib/uuid';
+import { account_has_pins, pins_read } from './pins.svelte';
 
 /** The API gives no more lists than this at a time. */
 export const LISTS_MAX = 100;
 
-export async function lists_refresh() {
-    await Promise.all([
-        inbox_get().then((inbox) => (inbox_store.value = inbox)),
-        api_request(() =>
-            LiliService.liliGet({ includePrivate: true, includeNonUserPublic: false, limit: LISTS_MAX })
-        ).then((lists) => (user_lilis.value = lists))
+/** Gets the inbox, the lists of the user and the pinned lists. True if the user has more lists than the API gave. */
+export async function lists_refresh(): Promise<boolean> {
+    const [inbox, lists] = await Promise.all([
+        inbox_get(),
+        api_request(() => LiliService.liliGet({ includePrivate: true, includeNonUserPublic: false, limit: LISTS_MAX }))
     ]);
+    inbox_store.value = inbox;
+    let pinned: LiliOutput[] = [];
+    try {
+        if (account_has_pins()) pinned = await pins_read();
+    } finally {
+        // A pinned list can belong to someone else, or be one that the limit left out.
+        const ids = lists.map(({ id }) => id);
+        user_lilis.value = [...lists, ...pinned.filter(({ id }) => !ids.includes(id))];
+    }
+    return lists.length >= LISTS_MAX;
 }
 
 /** The API sets the real ids. */

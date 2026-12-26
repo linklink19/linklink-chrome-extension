@@ -2,8 +2,9 @@
     import type { LiliOutput } from '$lib/api/openapi';
     import { error_text } from '$lib/api_request';
     import { type Page, page_can_be_saved } from '$lib/save/page';
-    import { inbox_store, pinned_lili_ids } from '$lib/stores.svelte';
+    import { inbox_store } from '$lib/stores.svelte';
     import { list_has_page, pages_add } from './lists';
+    import { pin_set, pinned_ids } from './pins.svelte';
     import { stored_links_move } from './stored_lists';
 
     interface Props {
@@ -17,13 +18,13 @@
 
     const has_page = $derived(list_has_page(list, page));
     const is_inbox = $derived(list.id === inbox_store.value?.id);
-    const is_pinned = $derived(pinned_lili_ids.value.includes(list.id));
+    const is_pinned = $derived(pinned_ids().includes(list.id));
     const can_add = $derived(page_can_be_saved(page) && list.permissions.includes('edit'));
     let is_busy = $state(false);
 
-    function pin_toggle() {
-        const others = pinned_lili_ids.value.filter((id) => id !== list.id);
-        pinned_lili_ids.value = is_pinned ? others : [...others, list.id];
+    async function pin_toggle() {
+        onerror('');
+        await pin_set(list.id, !is_pinned).catch((reason) => onerror(error_text(reason)));
     }
 
     async function add() {

@@ -1,12 +1,13 @@
-<!-- The inbox and all lists of the user. The pinned ones are first. -->
+<!-- The inbox and all lists of the user. The pinned ones are first, in the sequence of the account. -->
 <script lang="ts">
     import { onMount } from 'svelte';
     import { error_text } from '$lib/api_request';
     import ErrorText from '$lib/dialog/ErrorText.svelte';
     import ListRow from '$lib/lists/ListRow.svelte';
     import { LISTS_MAX, lists_refresh } from '$lib/lists/lists';
+    import { pinned_ids } from '$lib/lists/pins.svelte';
     import { lists_match } from '$lib/save/list_match';
-    import { inbox_store, pinned_lili_ids, user_lilis } from '$lib/stores.svelte';
+    import { inbox_store, user_lilis } from '$lib/stores.svelte';
     import type { PageProps } from './$types';
 
     let { data }: PageProps = $props();
@@ -14,20 +15,26 @@
     let query = $state('');
     let error = $state('');
     let is_loaded = $state(false);
+    let has_more = $state(false);
     let input: HTMLInputElement;
 
     const lists = $derived.by(() => {
-        const is_pinned = ({ id }: { id: string }) => pinned_lili_ids.value.includes(id);
+        const ids = pinned_ids();
         const matches = lists_match(user_lilis.value, query);
         const inbox = inbox_store.value ? lists_match([inbox_store.value], query) : [];
-        return [...inbox, ...matches.filter(is_pinned), ...matches.filter((list) => !is_pinned(list))];
+        const pinned = ids.flatMap((id) => matches.find((list) => list.id === id) ?? []);
+        return [...inbox, ...pinned, ...matches.filter(({ id }) => !ids.includes(id))];
     });
     /** Keeps the place of the inbox until the API answers for the first time. */
     const has_inbox_space = $derived(inbox_store.value === null && !is_loaded && query.trim() === '');
 
     onMount(async () => {
         input.focus();
-        await lists_refresh().catch((reason) => (error = error_text(reason)));
+        try {
+            has_more = await lists_refresh();
+        } catch (reason) {
+            error = error_text(reason);
+        }
         is_loaded = true;
     });
 </script>
@@ -60,7 +67,7 @@
                     <ListRow {list} page={data.page_current} onerror={(text) => (error = text)} />
                 {/each}
             </ul>
-            {#if user_lilis.value.length >= LISTS_MAX}
+            {#if has_more}
                 <p class="px-2 py-2 text-sm text-base-content/70">
                     These are {LISTS_MAX} of your lists. See all of them on linklink.ink.
                 </p>

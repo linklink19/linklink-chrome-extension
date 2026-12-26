@@ -1,6 +1,6 @@
 import type { AccountInfo } from '$lib/api/openapi';
 import { saves_failed_clear } from '$lib/save/saves_failed';
-import { account_info_store, inbox_store, lili_id_open, user_lilis } from '$lib/stores.svelte';
+import { account_info_store, inbox_store, lili_id_open, pinned_lili_ids_account, user_lilis } from '$lib/stores.svelte';
 import { login } from './account';
 
 // Without an account, the layout shows the login view, also if the login ends while the popup is open.
@@ -33,6 +33,7 @@ export async function account_forget() {
     account_info_store.value = null;
     user_lilis.value = [];
     inbox_store.value = null;
+    pinned_lili_ids_account.value = [];
     lili_id_open.value = null;
     await saves_failed_clear();
 }

@@ -35,6 +35,7 @@ export const account_info_store = new LocalStorageStore<AccountInfo | null>(
     null,
     (value) => is_object(value) && typeof value.name === 'string'
 );
+/** The lists of the user, and the pinned ones of other users. */
 export const user_lilis = new LocalStorageStore<LiliOutput[]>(
     'user_lilis',
     [],
@@ -52,4 +53,7 @@ export const lili_id_open = new LocalStorageStore<string | null>(
     null,
     (value) => typeof value === 'string'
 );
+/** The pins that are only in this browser: from an older version of the extension, or because the API has no pins yet. */
 export const pinned_lili_ids = new LocalStorageStore<string[]>('pinned_lili_ids', [], Array.isArray);
+/** The pins of the account in their sequence, from the last answer of the API. */
+export const pinned_lili_ids_account = new LocalStorageStore<string[]>('pinned_lili_ids_account', [], Array.isArray);

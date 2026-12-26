@@ -1,4 +1,4 @@
-// A fake of the API for the save view. It keeps the data in memory.
+// A fake of the API for the popup. It keeps the data in memory.
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer, type Server } from 'node:http';
@@ -18,6 +18,17 @@ export interface Scenario {
     inbox: string[];
     /** The name of the list that LinkLink suggests for each new link. */
     suggestion?: string;
+}
+
+const PINS_COUNT_MAX = 100;
+
+class Refusal {
+    status: number;
+    detail: string;
+    constructor(status: number, detail: string) {
+        this.status = status;
+        this.detail = detail;
+    }
 }
 
 const ACCOUNT = {
@@ -42,12 +53,22 @@ function list_new(name: string, urls: string[] = []): List {
     return { id, name, links: urls.map((url) => link_new(id, url)) };
 }
 
+const path_is_pin = (operation: string) => operation.split(' ')[1].startsWith('/pin/');
+
 export class ApiFake {
     /** The operations that fail, for example `POST /link/move`. */
     failures = new Set<string>();
     inbox = list_new('Inbox');
     lists: List[] = [];
     suggestion?: string;
+    is_logged_in = true;
+    /** The name of a list of someone else. The API gives it only as a pin. */
+    list_foreign: string | null = null;
+    /** The pinned lists of the account. Null: an API without pins. */
+    pinned_ids: string[] | null = [];
+    /** All operations since the start of the scenario. */
+    operations: string[] = [];
+    #waits = new Map<string, Promise<void>>();
     #server: Server;
 
     constructor() {
@@ -64,10 +85,16 @@ export class ApiFake {
             for await (const chunk of request) body += chunk;
             const path = new URL(request.url!, 'http://localhost').pathname;
             const operation = `${request.method} ${path}`;
+            this.operations.push(operation);
+            await this.#waits.get(operation);
             const answer = this.failures.has(operation)
                 ? undefined
                 : this.#answer(operation, body === '' ? null : JSON.parse(body));
             response.setHeader('Content-Type', 'application/json');
+            if (answer instanceof Refusal) {
+                response.writeHead(answer.status).end(JSON.stringify({ detail: answer.detail }));
+                return;
+            }
             response.writeHead(answer === undefined ? 500 : 200).end(JSON.stringify(answer ?? null));
         });
     }
@@ -85,6 +112,11 @@ export class ApiFake {
 
     scenario_set({ lists, inbox, suggestion }: Scenario) {
         this.failures.clear();
+        this.#waits.clear();
+        this.operations = [];
+        this.is_logged_in = true;
+        this.list_foreign = null;
+        this.pinned_ids = [];
         this.inbox = list_new('Inbox', inbox);
         // Each list has a different number of links.
         this.lists = lists.map((name, index) =>
@@ -96,6 +128,16 @@ export class ApiFake {
         this.suggestion = suggestion;
     }
 
+    /** The requests of this operation get no answer until the function that this gives runs. */
+    hold(operation: string): () => void {
+        const { promise, resolve } = Promise.withResolvers<void>();
+        this.#waits.set(operation, promise);
+        return () => {
+            this.#waits.delete(operation);
+            resolve();
+        };
+    }
+
     /** The names of the lists with this address. */
     places(url: string): string[] {
         return this.#all.filter(({ links }) => links.some((link) => link.url === url)).map(({ name }) => name);
@@ -105,13 +147,26 @@ export class ApiFake {
         return [this.inbox, ...this.lists];
     }
 
+    /** The list as the API gives it. */
+    output = (list: List) => ({
+        ...list,
+        n_links: list.links.length,
+        permissions: ['owner', 'admin', 'edit_permissions', 'edit', 'view'],
+        public_access: false,
+        ...(this.pinned_ids && { pinned: this.pinned_ids.includes(list.id) })
+    });
+
     #target = ({ id, name }: List): ListTarget => ({ id, name, is_inbox: id === this.inbox.id });
 
     /** Undefined is an error of the server. */
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- The bodies come from the client of the extension.
     #answer(operation: string, body: any): unknown {
+        if (!this.is_logged_in) return new Refusal(401, 'Could not validate credentials');
         if (operation === 'GET /auth/check_auth') return ACCOUNT;
-        if (operation === 'GET /inbox') return this.inbox;
+        if (operation === 'GET /inbox') return this.output(this.inbox);
+        if (operation === 'GET /lili/')
+            return this.lists.filter(({ name }) => name !== this.list_foreign).map(this.output);
+        if (path_is_pin(operation)) return this.#answer_pin(operation, body);
         if (operation === 'GET /inbox/targets')
             return this.lists.map(({ id, name, links }) => ({ id, name, n_links: links.length }));
 
@@ -138,6 +193,20 @@ export class ApiFake {
         const list = this.#all.find((list) => list.id === id);
         if (operation.startsWith('DELETE ')) this.lists = this.lists.filter((other) => other !== list);
         return list;
+    }
+
+    #answer_pin(operation: string, body: { lili_ids: string[] } | null): unknown {
+        if (this.pinned_ids === null) return new Refusal(404, 'Not Found');
+        const id_removed = /^DELETE \/pin\/(.+)$/.exec(operation)?.[1];
+        if (id_removed) return (this.pinned_ids = this.pinned_ids.filter((id) => id !== id_removed));
+        if (operation === 'POST /pin/') {
+            const ids_known = body!.lili_ids.filter((id) => this.lists.some((list) => list.id === id));
+            const ids = [...new Set([...this.pinned_ids, ...ids_known])];
+            if (ids.length > PINS_COUNT_MAX || body!.lili_ids.length > PINS_COUNT_MAX)
+                return new Refusal(400, 'You can pin up to 100 lists. Take some pins off, then try again.');
+            return (this.pinned_ids = ids);
+        }
+        return this.pinned_ids.flatMap((id) => this.lists.filter((list) => list.id === id)).map(this.output);
     }
 
     #links_take(ids: string[]): Link[] {

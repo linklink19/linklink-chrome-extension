@@ -44,6 +44,19 @@ export async function popup_start() {
             await page.wait_for(`document.querySelectorAll('ul[aria-label="Lists"] > li').length > 0`);
             return page;
         },
+        /** Opens "Your lists" as a new popup, with only these values in the storage of the browser. */
+        async lists_open(stored: Record<string, unknown>) {
+            const storage_set = `if (location.protocol === 'http:' && !sessionStorage.is_started) {
+                sessionStorage.is_started = 'true';
+                localStorage.clear();
+                for (const [key, value] of Object.entries(${JSON.stringify(stored)}))
+                    localStorage.setItem(key, JSON.stringify(value));
+            }`;
+            const page = await browser.page_open({ script_first: `${CHROME_FAKE}\n${storage_set}` });
+            const open_again = () => page.goto(`http://127.0.0.1:${port}/lists`);
+            await open_again();
+            return { ...page, open_again };
+        },
         async stop() {
             await browser.close();
             await website.close();
