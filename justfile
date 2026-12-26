@@ -17,8 +17,8 @@ watch:
 build:
     LINKLINK_SITE=production pnpm build
 
-# Check types, formatting and code, then run the unit tests.
-check: types lint test
+# Check types, formatting and code, then run the unit and browser tests.
+check: types lint test test-browser
 
 types:
     pnpm check
@@ -28,3 +28,7 @@ lint:
 
 test:
     pnpm test
+
+# Run the popup in Chrome against a fake API.
+test-browser:
+    pnpm test:browser

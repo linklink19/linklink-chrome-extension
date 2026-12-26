@@ -1,4 +1,4 @@
-<!-- Adds the page to the inbox and removes it again, in the same place. The icon and the tooltip say what a click does. -->
+<!-- Adds the page to the inbox and removes it again, in the same place. The width is fixed, so that no state moves the title. -->
 <script lang="ts">
     import { untrack } from 'svelte';
 
@@ -25,8 +25,9 @@
     let is_changed = $state(false);
     let remove_from_ms = 0;
 
-    const action = $derived(is_in_inbox ? 'Remove from inbox' : is_in_list ? 'Move to inbox' : 'Add to inbox');
+    const action = $derived(is_in_inbox ? 'Remove from inbox' : is_in_list ? 'Move to inbox' : 'Save to inbox');
     const is_remove_shown = $derived(is_in_inbox && !is_changed && (is_pointer_over || has_key_focus));
+    const text = $derived(is_remove_shown ? 'Remove' : is_in_inbox ? 'In your inbox' : action);
 
     $effect.pre(() => {
         if (is_in_inbox) remove_from_ms = performance.now() + REMOVE_GUARD_MS;
@@ -48,64 +49,49 @@
     }
 </script>
 
-<!-- The tooltip is below the button and ends at its right edge, so it covers no title and no error. -->
-<span
+<button
+    bind:this={button}
+    type="button"
     class={[
-        'flex shrink-0 before:right-0 before:left-auto before:[transform:none]',
-        (is_pointer_over || !is_focus_quiet) && 'tooltip tooltip-bottom'
+        'btn min-h-10 w-44 shrink-0 px-0 py-0',
+        is_in_inbox || is_in_list ? 'border-transparent bg-base-200 hover:bg-neutral' : 'btn-main',
+        is_focus_quiet && 'outline-none!'
     ]}
-    data-tip={is_in_inbox && !is_remove_shown ? 'In your inbox' : action}
+    aria-label={action}
+    {onclick}
+    onkeydown={(event) => event.key === 'Enter' && event.repeat && event.preventDefault()}
+    onpointerenter={() => {
+        is_pointer_over = true;
+        is_changed = false;
+    }}
+    onpointerleave={() => {
+        is_pointer_over = false;
+        is_changed = false;
+    }}
+    onfocus={() => {
+        has_key_focus = !is_focus_quiet && button.matches(':focus-visible');
+        if (has_key_focus) is_changed = false;
+    }}
+    onblur={() => {
+        has_key_focus = false;
+        is_focus_quiet = false;
+    }}
 >
-    <button
-        bind:this={button}
-        type="button"
-        class={[
-            'relative flex size-10 items-center justify-center rounded-field text-xl',
-            is_in_inbox || is_in_list
-                ? 'bg-base-200 hover:bg-neutral'
-                : 'bg-base-content text-base-100 hover:bg-base-content/85 focus-visible:outline-offset-2',
-            is_focus_quiet && 'outline-none!'
-        ]}
-        aria-label={action}
-        {onclick}
-        onkeydown={(event) => event.key === 'Enter' && event.repeat && event.preventDefault()}
-        onpointerenter={() => {
-            is_pointer_over = true;
-            is_changed = false;
-        }}
-        onpointerleave={() => {
-            is_pointer_over = false;
-            is_changed = false;
-        }}
-        onfocus={() => {
-            has_key_focus = !is_focus_quiet && button.matches(':focus-visible');
-            if (has_key_focus) is_changed = false;
-        }}
-        onblur={() => {
-            has_key_focus = false;
-            is_focus_quiet = false;
-        }}
-    >
-        <!--
-            The icon goes away at the same time as the spinner comes. It gets no pointer events, because Chrome sends
-            a new `pointerenter` when the icon under the pointer changes.
-        -->
-        <span
-            class={['pointer-events-none relative flex', is_busy && 'appear-late [animation-direction:reverse]']}
-            aria-hidden="true"
-        >
-            {#if is_remove_shown}
-                <i class="fa-solid fa-circle-minus"></i>
-            {:else if is_in_inbox}
-                <i class="fa-solid fa-circle-check text-success"></i>
-            {:else}
-                <!-- The free icons have no inbox with a plus. The plus lies in the empty part of the tray. -->
-                <i class="fa-solid fa-inbox"></i>
-                <i class="fa-solid fa-plus absolute top-[4px] left-1/2 -translate-x-1/2 text-[0.5625rem]"></i>
-            {/if}
-        </span>
+    <!--
+        The icon goes away at the same time as the spinner comes. It gets no pointer events, because Chrome sends a new
+        `pointerenter` when the icon under the pointer changes.
+    -->
+    <span class="pointer-events-none relative flex w-5 justify-center" aria-hidden="true">
+        <i
+            class={[
+                'fa-solid',
+                is_remove_shown ? 'fa-circle-minus' : is_in_inbox ? 'fa-circle-check text-success' : 'fa-inbox',
+                is_busy && 'appear-late [animation-direction:reverse]'
+            ]}
+        ></i>
         {#if is_busy}
-            <span class="appear-late absolute loading loading-sm loading-spinner" aria-hidden="true"></span>
+            <span class="appear-late absolute loading loading-sm loading-spinner"></span>
         {/if}
-    </button>
-</span>
+    </span>
+    {text}
+</button>

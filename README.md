@@ -5,7 +5,7 @@ A browser extension for [linklink.ink](https://linklink.ink/). Save and share li
 To save a website: open the popup and press Enter, use the shortcut (Alt+Shift+S), or right-click a website or a link.
 
 Run `just` to list the commands. Run `just install` after checkout.
-Run `just check` for the type check, lint and unit tests.
+Run `just check` for the type check, lint, unit tests and browser tests. The browser tests need Google Chrome.
 
 ## Builds
 

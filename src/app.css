@@ -45,6 +45,9 @@
 }
 
 @theme {
+    /* The green of the logo, only for the main action of a view. */
+    --color-main: #7ce95d;
+    --color-main-content: #000000;
     --font-sans: verdana, sans-serif;
 }
 
@@ -90,8 +93,15 @@ body {
 
 /* The main button of a view. It breaks HP-1 of UISTYLE (`btn-primary`): the light blue is too loud on this theme. */
 @utility btn-main {
-    --btn-color: var(--color-neutral);
-    --btn-fg: var(--color-neutral-content);
+    @apply font-bold;
+
+    --btn-color: var(--color-main);
+    --btn-fg: var(--color-main-content);
+
+    /* A white line has too little contrast on the green, so it lies outside. */
+    &:focus-visible {
+        outline-offset: 2px;
+    }
 }
 
 @utility input {
@@ -128,6 +138,17 @@ body {
 /* A spinner that shows only when the wait is long enough to notice it. */
 @utility appear-late {
     animation: appear 0s linear 200ms both;
+}
+
+/* The bar of a message with a time limit. Its end is the end of the time, so a pause of the bar stops the time too. */
+@utility time-bar {
+    animation: time-bar 7s linear both;
+}
+
+@keyframes time-bar {
+    to {
+        transform: scaleX(0);
+    }
 }
 
 @keyframes appear {
