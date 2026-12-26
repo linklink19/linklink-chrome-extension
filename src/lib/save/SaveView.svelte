@@ -79,12 +79,10 @@
     const is_in_inbox = $derived(place?.list.is_inbox === true);
 
     let inbox_request: Promise<LiliOutput> | null = null;
-    let inbox_id = $state<string | null>(null);
 
     function inbox_load(): Promise<LiliOutput> {
         inbox_request ??= inbox_get()
             .then((inbox) => {
-                inbox_id = inbox.id;
                 if (!has_changed) inbox_store.value = inbox;
                 return inbox;
             })
@@ -97,10 +95,7 @@
 
     function saved_show(saved: PageSaved) {
         place = place_after_save(saved);
-        if (saved.list.is_inbox) {
-            inbox_id = saved.list.id;
-            suggestion = saved.suggestion;
-        }
+        if (saved.list.is_inbox) suggestion = saved.suggestion;
         list_id_first = saved.list.is_inbox ? (saved.suggestion?.lili_id ?? null) : saved.list.id;
     }
 
@@ -219,7 +214,6 @@
             const before = place;
             // The save comes first, so that the page is not lost if the move fails.
             const from = before ?? place_after_save(await page_add());
-            if (from.list.is_inbox) inbox_id = from.list.id;
             const is_there = 'lili_id' in target && target.lili_id === from.list.id;
             if (is_there) {
                 // The automatic mode selected the same list.
@@ -313,7 +307,7 @@
                 Save all {pages_of_window.length} tabs…
             </a>
         {/if}
-        <a class={['row-action', !inbox_id && 'invisible']} href="{WEBSITE_URL}/lili/{inbox_id}" target="_blank">
+        <a class="row-action" href="{WEBSITE_URL}/inbox" target="_blank">
             <i class="fa-solid fa-inbox w-5 text-center" aria-hidden="true"></i>
             <span class="grow">Open your inbox</span>
             <i class="fa-solid fa-arrow-up-right-from-square text-base-content/70" aria-hidden="true"></i>

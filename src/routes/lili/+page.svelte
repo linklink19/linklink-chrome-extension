@@ -90,7 +90,10 @@
                     {
                         label: `Open on ${WEBSITE_NAME}`,
                         icon: 'fa-solid fa-arrow-up-right-from-square',
-                        onselect: () => chrome.tabs.create({ url: `${WEBSITE_URL}/lili/${list.id}` })
+                        onselect: () =>
+                            chrome.tabs.create({
+                                url: is_inbox ? `${WEBSITE_URL}/inbox` : `${WEBSITE_URL}/lili/${list.id}`
+                            })
                     },
                     {
                         label: 'Open all links in tabs',
