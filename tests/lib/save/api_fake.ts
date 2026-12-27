@@ -267,6 +267,7 @@ export class ApiFake {
         const id = /^\w+ \/lili\/([0-9a-f-]{36})$/.exec(operation)?.[1];
         const list = this.#all.find((list) => list.id === id);
         if (operation.startsWith('DELETE ')) this.lists = this.lists.filter((other) => other !== list);
+        if (id && !list) return new Refusal(404, 'Not Found');
         return list && this.output(list);
     }
 
