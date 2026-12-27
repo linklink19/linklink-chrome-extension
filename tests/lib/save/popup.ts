@@ -68,6 +68,8 @@ export const rows_rest = (page: BrowserPage) =>
 
 export async function menu_open(page: BrowserPage, name: string) {
     await page.wait_for(`${menu_button(name)} !== null`);
+    // The items of a closed menu stay for a moment, until the browser sends its `toggle` event.
+    await page.wait_for(`document.querySelector('[role=menuitem]') === null`);
     await rows_rest(page);
     await page.press(menu_button(name));
     await page.wait_for(`document.querySelector('[role=menuitem]')?.checkVisibility({ visibilityProperty: true })`);
