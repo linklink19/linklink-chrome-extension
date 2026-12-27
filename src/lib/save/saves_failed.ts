@@ -10,14 +10,15 @@ export async function saves_failed_get(): Promise<Page[]> {
     return Array.isArray(pages) ? pages.filter((page) => is_object(page) && typeof page.url === 'string') : [];
 }
 
-export async function saves_failed_add(page: Page) {
-    const pages = (await saves_failed_get()).filter(({ url }) => url !== page.url);
-    await chrome.storage.local.set({ [KEY]: [...pages, page].slice(-PAGES_MAX) });
+const others_get = async (pages: Page[]) =>
+    (await saves_failed_get()).filter(({ url }) => !pages.some((page) => page.url === url));
+
+export async function saves_failed_add(pages: Page[]) {
+    await chrome.storage.local.set({ [KEY]: [...(await others_get(pages)), ...pages].slice(-PAGES_MAX) });
 }
 
-export async function saves_failed_remove(page: Page) {
-    const pages = (await saves_failed_get()).filter(({ url }) => url !== page.url);
-    await chrome.storage.local.set({ [KEY]: pages });
+export async function saves_failed_remove(pages: Page[]) {
+    await chrome.storage.local.set({ [KEY]: await others_get(pages) });
 }
 
 export async function saves_failed_clear() {

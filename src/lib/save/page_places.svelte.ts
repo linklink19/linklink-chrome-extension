@@ -1,4 +1,5 @@
-import type { LiliOutput, Link, ListTarget } from '$lib/api/openapi';
+import type { Link, ListTarget } from '$lib/api/openapi';
+import { id_real } from '$lib/background/task_send.svelte';
 
 /** A list, or the inbox, that has a link to the page. */
 export interface Place {
@@ -13,64 +14,61 @@ export interface Place {
     can_edit: boolean;
 }
 
-/** All places of one page. The actions of the user and the answers of the API come in any sequence. */
-export class PagePlaces {
-    all = $state.raw<Place[]>([]);
-    /** The links that an action here changed. An answer of the API can be older than the action. */
-    #link_ids_changed: string[] = [];
+/** The page leaves one place and comes to another one. */
+export interface PlaceChange {
+    from: Place | null;
+    to: Place | null;
+}
 
+const list_is_same = (first: ListTarget, second: ListTarget) =>
+    first.is_inbox ? second.is_inbox : !second.is_inbox && id_real(first.id) === id_real(second.id);
+
+function places_change(places: Place[], { from, to }: PlaceChange): Place[] {
+    const others = places.filter(({ list }) => ![from, to].some((place) => place && list_is_same(place.list, list)));
+    return to ? [...others, to] : others;
+}
+
+/** All places of one page: what the API said, and on top of it the changes that the API did not answer yet. */
+export class PagePlaces {
+    #known = $state.raw<Place[]>([]);
+    #changes = $state.raw<PlaceChange[]>([]);
+    /** Counts the changes. An answer of the API is too old if this is different from the time of its request. */
+    version = 0;
+
+    all = $derived(
+        this.#changes
+            .reduce(places_change, this.#known)
+            .map((place) => ({ ...place, list: { ...place.list, id: id_real(place.list.id) } }))
+    );
     editable = $derived(this.all.filter(({ can_edit }) => can_edit));
     inbox = $derived(this.all.find(({ list }) => list.is_inbox) ?? null);
     /**
-     * The place that loses the link when the user clicks a different list. Null with two or more lists, because nothing
-     * says which one the user means. Then a click only adds.
+     * The place that loses the link when the user selects a different list. Null with two or more lists, because nothing
+     * says which one the user means. Then the link stays in all of them.
      */
     source = $derived(this.inbox ?? (this.editable.length === 1 ? this.editable[0] : null));
 
     has_list = (list_id: string | null) => this.all.some(({ list }) => list.id === list_id);
 
-    put(place: Place) {
-        this.#changed_add(place.links);
-        const place_before = this.all.find(({ list }) => list.id === place.list.id);
-        const links = [...place.links, ...links_without(place_before?.links ?? [], place.links)];
-        this.all = [...this.all.filter((other) => other !== place_before), { ...place, links }];
-    }
-
-    take(links: Link[]) {
-        this.#changed_add(links);
-        this.all = this.all
-            .map((place) => ({ ...place, links: links_without(place.links, links) }))
-            .filter((place) => place.links.length > 0);
-    }
-
-    /** Adds the links to this address that an answer of the API has. */
-    find(lists: LiliOutput[], url: string, is_inbox: boolean) {
-        const places = [...this.all];
-        for (const { id, name, links, permissions } of lists) {
-            const links_found = links.filter((link) => link.url === url && !this.#link_ids_changed.includes(link.id));
-            if (links_found.length === 0) continue;
-            const index = places.findIndex(({ list }) => list.id === id);
-            if (index >= 0) {
-                const links_known = places[index].links;
-                places[index] = {
-                    ...places[index],
-                    links: [...links_known, ...links_without(links_found, links_known)]
-                };
-            } else {
-                const list = { id, name, is_inbox };
-                const can_edit = permissions.includes('edit');
-                places.push({ list, links: links_found, origin: 'earlier', list_is_new: false, can_edit });
-            }
+    /** Shows the change at once. If the request fails, the places are again as before. */
+    async change<T>(change: PlaceChange, request: () => Promise<T>): Promise<T> {
+        this.version += 1;
+        this.#changes = [...this.#changes, change];
+        try {
+            const answer = await request();
+            this.#known = places_change(this.#known, change);
+            return answer;
+        } finally {
+            this.#changes = this.#changes.filter((other) => other !== change);
         }
-        this.all = places;
     }
 
-    #changed_add(links: Link[]) {
-        this.#link_ids_changed.push(...links.map(({ id }) => id));
+    /** Sets the answer of the API. A place keeps what the popup knows about it. */
+    set(places: Place[]) {
+        const known = this.#known;
+        this.#known = places.map((place) => {
+            const place_known = known.find(({ list }) => list_is_same(list, place.list));
+            return place_known ? { ...place_known, links: place.links } : place;
+        });
     }
-}
-
-function links_without(links: Link[], links_removed: Link[]): Link[] {
-    const ids = links_removed.map(({ id }) => id);
-    return links.filter(({ id }) => !ids.includes(id));
 }

@@ -130,9 +130,10 @@ body {
     @apply relative inline-flex h-8 shrink-0 cursor-pointer items-center justify-center rounded-selector text-sm hover:bg-neutral;
 }
 
-/* A row that leads to a different view or starts a secondary action. */
-@utility row-action {
-    @apply -mx-2 flex min-h-11 items-center gap-3 rounded-field px-2 text-left text-sm hover:bg-base-200;
+/* Browsers without `corner-shape` show round corners. */
+@utility squircle {
+    border-radius: 45%;
+    corner-shape: squircle;
 }
 
 /* A spinner that shows only when the wait is long enough to notice it. */

@@ -2,69 +2,83 @@
 <script lang="ts">
     import { onMount, tick } from 'svelte';
     import { error_text } from '$lib/api_request';
+    import { id_new, type Task } from '$lib/background/task';
+    import { id_real, tasks_send, tasks_settled } from '$lib/background/task_send.svelte';
+    import WebsiteIcon from '$lib/components/WebsiteIcon.svelte';
     import { WEBSITE_URL } from '$lib/constants';
     import ErrorText from '$lib/dialog/ErrorText.svelte';
-    import { list_make, pages_add } from '$lib/lists/lists';
+    import { link_of_page } from '$lib/lists/lists';
     import type { MoveTarget } from '$lib/save/inbox_api';
-    import { ListTargets } from '$lib/save/list_targets.svelte';
+    import { links_shift } from '$lib/save/links_shift';
+    import { lists } from '$lib/save/list_targets.svelte';
     import ListPicker from '$lib/save/ListPicker.svelte';
     import type { PageProps } from './$types';
 
     let { data }: PageProps = $props();
 
-    const lists = new ListTargets();
     let picker = $state<ListPicker>();
-    let target_busy = $state.raw<MoveTarget | null>(null);
-    let list_id_saved = $state<string | null>(null);
+    let list_saved = $state.raw<{ id: string; name: string } | null>(null);
     let error = $state('');
-    let link_open = $state<HTMLAnchorElement>();
+    let button_open = $state<HTMLButtonElement>();
+
+    const tabs_count = $derived(data.pages_of_window.length);
 
     onMount(() => picker?.focus());
 
+    /** Shows the result at once. If the API refuses it, the lists come back with the reason. */
     async function save(target: MoveTarget) {
-        target_busy = target;
+        const links = data.pages_of_window.map((page) => ({ ...link_of_page(page), id: id_new() }));
+        const list_is_new = 'list_name' in target;
+        const id = list_is_new ? id_new() : target.lili_id;
+        const name = list_is_new ? target.list_name : (lists.all?.find((list) => list.id === id)?.name ?? '');
+        const list = { id, name, is_inbox: false };
+        const task: Task = list_is_new
+            ? { kind: 'list_make', list_id: id, name, links }
+            : { kind: 'links_add', list_id: id, links };
         error = '';
-        try {
-            if ('lili_id' in target) {
-                await pages_add(target.lili_id, data.pages_of_window);
-                list_id_saved = target.lili_id;
-            } else {
-                list_id_saved = (await list_make(target.list_name, data.pages_of_window)).id;
-            }
-        } catch (reason) {
-            error = error_text(reason);
-        } finally {
-            target_busy = null;
-        }
+        list_saved = list;
+        links_shift(links, { from: null, to: list });
+        const request = tasks_send([task]);
         await tick();
-        link_open?.focus();
+        button_open?.focus();
+        try {
+            await request;
+        } catch (reason) {
+            links_shift(links, { from: list, to: null });
+            if (list_is_new) lists.remove(id);
+            list_saved = null;
+            error = `The tabs are not saved. ${error_text(reason)}`;
+        }
+    }
+
+    async function list_open(id: string) {
+        await tasks_settled();
+        await chrome.tabs.create({ url: `${WEBSITE_URL}/lili/${id_real(id)}` });
     }
 </script>
 
-<div class="flex h-full flex-col gap-6 p-6 pb-3">
-    <h1 class="text-xl font-bold">Save all {data.pages_of_window.length} tabs</h1>
-    {#if list_id_saved}
+<div class="flex h-full flex-col gap-3 px-6 pt-4 pb-4">
+    <h1 class="flex h-10 shrink-0 items-center text-xl font-bold">Save all {tabs_count} tabs</h1>
+    {#if list_saved}
+        {@const { id, name } = list_saved}
         <p class="flex items-center gap-2" role="status">
             <i class="fa-solid fa-circle-check text-success" aria-hidden="true"></i>
-            {data.pages_of_window.length} tabs saved
+            <span class="min-w-0 truncate" title={name}>{tabs_count} tabs saved in {name}</span>
         </p>
-        <div class="flex gap-2">
-            <a bind:this={link_open} class="btn" href="{WEBSITE_URL}/lili/{list_id_saved}" target="_blank"
-                >Open the list</a
-            >
+        <div class="flex gap-2 pt-3">
+            <button bind:this={button_open} type="button" class="btn" onclick={() => list_open(id)}>
+                Open the list <WebsiteIcon />
+            </button>
             <a class="btn btn-ghost" href="/">Back to this website</a>
         </div>
     {:else}
-        <div class="flex min-h-0 grow flex-col gap-2">
-            <ListPicker
-                bind:this={picker}
-                {lists}
-                {target_busy}
-                is_busy={target_busy !== null}
-                onselect={save}
-                onpinerror={(text) => (error = text)}
-            />
-            <ErrorText text={error} />
-        </div>
+        {#if error}<ErrorText text={error} />{/if}
+        <ListPicker
+            bind:this={picker}
+            has_buttons
+            onload={() => lists.load()}
+            onselect={save}
+            onpinerror={(text) => (error = text)}
+        />
     {/if}
 </div>

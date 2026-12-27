@@ -4,8 +4,8 @@ import { ApiError, type CancelablePromise } from '$lib/api/openapi';
 import { with_time_limit } from '$lib/time_limit';
 
 /** All requests go through this, except the ones for the login itself: a time limit, and new tokens when necessary. */
-export const api_request = <T>(send: () => CancelablePromise<T>): Promise<T> =>
-    login.request(() => with_time_limit(send()));
+export const api_request = <T>(send: () => CancelablePromise<T>, seconds_max?: number): Promise<T> =>
+    login.request(() => with_time_limit(send(), seconds_max));
 
 /** The API refused a request. The message is for the user. */
 export class RefusedError extends Error {}

@@ -3,6 +3,7 @@
 /* tslint:disable */
 /* eslint-disable */
 import type { Link } from '../models/Link';
+import type { LinkPlace } from '../models/LinkPlace';
 import type { LinksMove } from '../models/LinksMove';
 import type { LinksMoved } from '../models/LinksMoved';
 import type { LiPosition } from '../models/LiPosition';
@@ -141,6 +142,33 @@ export class LinkService {
             },
             body: requestBody,
             mediaType: 'application/json',
+            errors: {
+                422: `Validation Error`,
+            },
+        });
+    }
+    /**
+     *  Places
+     * Get the links to a URL in the own lists and in the inbox.
+     * @returns LinkPlace Successful Response
+     * @throws ApiError
+     */
+    public static linkPlacesGet({
+        url,
+        authToken,
+    }: {
+        url: string,
+        authToken?: (string | null),
+    }): CancelablePromise<Array<LinkPlace>> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/link/places',
+            cookies: {
+                'auth_token': authToken,
+            },
+            query: {
+                'url': url,
+            },
             errors: {
                 422: `Validation Error`,
             },

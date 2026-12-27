@@ -1,4 +1,4 @@
-<!-- The page that is saved, with its button. The height is fixed, so that nothing below it moves. -->
+<!-- The page that the button saves. The height is fixed, so that nothing below it moves. -->
 <script lang="ts">
     import type { Snippet } from 'svelte';
     import Favicon from '$lib/components/Favicon.svelte';
@@ -7,32 +7,27 @@
 
     interface Props {
         page: Page;
-        /** Takes the place of the address. */
+        /** What the page is for the user. */
+        label: string;
+        /** Takes the place of the label. */
         error?: string;
         action?: Snippet;
     }
 
-    let { page, error = '', action }: Props = $props();
+    let { page, label, error = '', action }: Props = $props();
 
-    // The scheme says nothing to the user. The full address is in the tooltip.
-    const address = $derived(page.url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''));
+    const name = $derived(page.name ?? (page.url || 'Unknown website'));
 </script>
 
-<div class="flex h-18 shrink-0 items-center gap-3">
+<div class="flex h-12 shrink-0 items-center gap-3">
     <Favicon url={page.url} />
-    <!--
-        The letters go from the top edge of the button (40 px) to its bottom edge: from the top of the capital letters of
-        the title to the baseline of the address. From the top, so that an error with two lines does not move the title.
-    -->
-    <div class="flex min-w-0 grow flex-col gap-1.5 self-start pt-2.5 pr-3">
-        <p class="truncate" title={page.name}>
-            {page.name ?? (address || 'Unknown website')}
-        </p>
+    <div class="flex min-w-0 grow flex-col pr-3">
         {#if error}
             <ErrorText text={error} />
         {:else}
-            <p class="truncate text-sm text-base-content/70" title={page.url}>{address}</p>
+            <p class="text-sm text-base-content/70">{label}</p>
         {/if}
+        <p class="truncate" title={name}>{name}</p>
     </div>
     {@render action?.()}
 </div>

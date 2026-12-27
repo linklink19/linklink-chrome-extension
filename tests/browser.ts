@@ -3,6 +3,7 @@ import { type ChildProcess, spawn } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { Readable, Writable } from 'node:stream';
 
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const START_MS_MAX = 20_000;
@@ -21,16 +22,20 @@ interface PageOptions {
     is_motion_reduced?: boolean;
 }
 
-export async function browser_open() {
+/** With `has_extensions`, `extension_load` works. Chrome permits it only over a pipe. */
+export async function browser_open({ has_extensions = false } = {}) {
     const profile = await mkdtemp(join(tmpdir(), 'linklink-extension-test-'));
     const options = [
         '--headless=new',
         '--remote-debugging-port=0',
         `--user-data-dir=${profile}`,
         '--no-first-run',
+        ...(has_extensions ? ['--remote-debugging-pipe', '--enable-unsafe-extension-debugging'] : []),
         'about:blank'
     ];
-    const chrome = spawn(CHROME, options, { stdio: ['ignore', 'ignore', 'pipe'] });
+    const chrome = spawn(CHROME, options, {
+        stdio: ['ignore', 'ignore', 'pipe', ...(has_extensions ? (['pipe', 'pipe'] as const) : [])]
+    });
     const { host } = new URL(await address_read(chrome));
 
     return {
@@ -40,12 +45,30 @@ export async function browser_open() {
             const page = await page_connect(webSocketDebuggerUrl, options);
             return { ...page, close: () => fetch(`http://${host}/json/close/${id}`) };
         },
+        /** Installs the extension of a folder and gives its id. */
+        async extension_load(path: string): Promise<string> {
+            const [, , , input, output] = chrome.stdio as [null, null, Readable, Writable, Readable];
+            const answer = new Promise<string>((resolve, reject) => {
+                let text = '';
+                const timer = setTimeout(() => reject(new Error('Chrome does not load the extension')), START_MS_MAX);
+                output.on('data', (data) => {
+                    text += data;
+                    if (!text.includes('\0')) return;
+                    clearTimeout(timer);
+                    resolve(text.split('\0')[0]);
+                });
+            });
+            input.write(`${JSON.stringify({ id: 1, method: 'Extensions.loadUnpacked', params: { path } })}\0`);
+            const { result, error } = JSON.parse(await answer);
+            if (error) throw new Error(error.message);
+            return result.id;
+        },
         async close() {
             const exit = new Promise((resolve) => chrome.once('exit', resolve));
             chrome.kill();
             await exit;
             // The updater of Chrome can still have the stream. Node would wait until the updater ends.
-            chrome.stderr.destroy();
+            chrome.stderr!.destroy();
             await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
         }
     };

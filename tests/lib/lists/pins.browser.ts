@@ -21,7 +21,7 @@ const pin_requests = () => popup.api.operations.filter((operation) => operation.
 
 /** The rows of the popup, from the top. A star is a pin. */
 const ROWS_SHOWN = `[...document.querySelectorAll('ul[aria-label="Lists"] > li')].map((row) =>
-    row.querySelector('span[title]').title + (row.querySelector('.fa-thumbtack') ? '*' : ''))`;
+    (row.querySelector('a')?.title ?? 'New list') + (row.querySelector('[aria-pressed=true]') ? '*' : ''))`;
 const rows_are = (page: ListsPage, names: string[]) =>
     page.wait_for(`JSON.stringify(${ROWS_SHOWN}) === '${JSON.stringify(names)}'`);
 /** The pinned lists that the popup shows, from the top. */
@@ -95,13 +95,13 @@ test('a pinned list of someone else', () =>
         { account: ['Skiing', 'Recipes'] },
         async (page) => {
             await pins_are(page, ['Skiing', 'Recipes']);
-            await page.press(`document.querySelector('button[aria-label^="Open Skiing"]')`);
+            await page.press(`document.querySelector('a[aria-label^="Open Skiing"]')`);
             await page.wait_for(`document.querySelector('h1').innerText === 'Skiing'`);
             assert.ok(!popup.api.operations.includes('POST /inbox/links'));
             await page.open_again();
             // The popup opens the last list again.
             await page.wait_for(`document.querySelector('h1')?.innerText === 'Skiing'`);
-            await page.press(`document.querySelector('header a')`);
+            await page.press(`document.querySelector('header a[href="/"]')`);
             await pins_are(page, ['Skiing', 'Recipes']);
             await unpin(page, 'Skiing');
             await pins_are(page, ['Recipes']);
@@ -117,7 +117,10 @@ test('the menu opens a list here and on the website', () =>
         await page.wait_for(`window.url_created?.endsWith('/lili/${id_of('Shoemaking')}')`);
         await menu_press(page, 'Shoemaking', 'Open list');
         await page.wait_for(`document.querySelector('h1').innerText === 'Shoemaking'`);
-        assert.equal(await page.evaluate(`document.querySelectorAll('main a[target="_blank"]').length`), 3);
+        assert.equal(
+            await page.evaluate(`document.querySelectorAll('main .overflow-y-scroll a[target="_blank"]').length`),
+            3
+        );
         // Nothing of this saves the website.
         assert.ok(!popup.api.operations.some((operation) => operation.startsWith('POST ')));
     }));
@@ -129,6 +132,7 @@ test('the keyboard pins a list', () =>
         await page.evaluate(`document.querySelector('input').focus()`);
         for (let index = 0; index < 4; index++) await page.key('ArrowDown');
         await page.key('Tab');
+        await page.key('Tab');
         assert.equal(await page.evaluate(`document.activeElement.ariaLabel`), 'Actions for Skiing');
         await page.key('Enter');
         await page.wait_for(`document.activeElement.innerText.trim() === 'Open list'`);
@@ -137,6 +141,27 @@ test('the keyboard pins a list', () =>
         await pins_are(page, ['Skiing']);
         await operation_wait('POST /pin/');
         await page.wait_for(`document.activeElement.ariaLabel === 'Actions for Skiing'`);
+    }));
+
+test('the pin of a row', () =>
+    run({ account: ['Recipes'] }, async (page) => {
+        const button = (name: string) => `document.querySelector('button[aria-label="Pin ${name}"]')`;
+        await page.wait_for(`${button('Skiing')} !== null`);
+        const [color, color_list] = await page.evaluate<string[]>(
+            `[getComputedStyle(${button('Skiing')}).color, getComputedStyle(${button('Skiing')}.querySelector('.squircle')).backgroundColor]`
+        );
+        assert.equal(color, color_list);
+        await page.press(button('Skiing'));
+        await pins_are(page, ['Recipes', 'Skiing']);
+        await operation_wait('POST /pin/');
+        await rows_rest(page);
+        await page.press(button('Recipes'));
+        await pins_are(page, ['Skiing']);
+        await operation_wait(`DELETE /pin/${id_of('Recipes')}`);
+        assert.deepEqual(pins_account(), ['Skiing']);
+        // The keyboard reaches the pin, before the name of its row.
+        await page.evaluate(`document.querySelector('a[aria-label^="Open Skiing"]').previousElementSibling.focus()`);
+        assert.equal(await page.evaluate(`document.activeElement.ariaLabel`), 'Pin Skiing');
     }));
 
 // Without a movement, the user loses the row that was under the pointer. A filter must not move rows.

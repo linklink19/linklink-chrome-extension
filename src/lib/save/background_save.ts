@@ -9,6 +9,12 @@ export async function background_save_set(saved: PageSaved) {
     await chrome.storage.session.set({ [KEY]: saved });
 }
 
+/** False if a popup took the result already. */
+export async function background_save_is_waiting(): Promise<boolean> {
+    const { [KEY]: saved } = await chrome.storage.session.get<{ [KEY]?: unknown }>(KEY);
+    return saved !== undefined;
+}
+
 /** The next popup must show the page to save, and not the last list. */
 export const save_view_want = () => chrome.storage.session.set({ [KEY_SAVE_VIEW]: true });
 

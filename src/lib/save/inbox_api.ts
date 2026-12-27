@@ -1,12 +1,5 @@
 // The operations of the inbox, each with a time limit.
-import {
-    AccountService,
-    type AccountSettings,
-    InboxService,
-    LiliService,
-    type Link,
-    LinkService
-} from '$lib/api/openapi';
+import { AccountService, type AccountSettings, InboxService, LiliService, LinkService } from '$lib/api/openapi';
 import { api_request } from '$lib/api_request';
 import type { Page } from './page';
 
@@ -15,16 +8,21 @@ export type MoveTarget = { lili_id: string } | { list_name: string };
 
 export const inbox_get = () => api_request(() => InboxService.inboxGet({}));
 
+/** Answers as soon as the link is in the inbox. The server finds a list for it after that. */
 export const inbox_link_save = ({ url, name }: Page) =>
-    api_request(() => InboxService.inboxLinksPost({ requestBody: { url, name } }));
+    api_request(() => InboxService.inboxLinksPost({ requestBody: { url, name, sort: 'save_mode' } }));
 
-/** Adds a copy of a link, with its name and description. */
-export const link_copy = (list_id: string, link: Link) =>
-    api_request(() => LinkService.linkPost({ liliId: list_id, requestBody: [{ ...link, lili_id: list_id }] }));
+/** The server waits for its result at most 25 seconds. */
+const SORTED_SECONDS_MAX = 30;
 
-/** A part of the own lists with their links, without the inbox. */
-export const lists_get = (offset: number, limit: number) =>
-    api_request(() => LiliService.liliGet({ includePrivate: true, includeNonUserPublic: false, offset, limit }));
+/** Waits for the suggestion of a link that was saved, and for its move. */
+export const link_sorted_get = (link_id: string) =>
+    api_request(() => InboxService.inboxLinksLinkIdGet({ linkId: link_id }), SORTED_SECONDS_MAX);
+
+/** The own lists that have the address, and the inbox. */
+export const link_places_get = (url: string) => api_request(() => LinkService.linkPlacesGet({ url }));
+
+export const inbox_suggestions_get = () => api_request(() => InboxService.inboxSuggestionsGet({}));
 
 export const list_get = (id: string) => api_request(() => LiliService.liliIdGet({ id }));
 

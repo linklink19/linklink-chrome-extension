@@ -1,19 +1,23 @@
-<!-- One list: its links, and the actions for all of them. -->
+<!-- One list or the inbox: its links, and the actions for all of them. -->
 <script lang="ts">
     import { goto } from '$app/navigation';
     import { onMount, untrack } from 'svelte';
-    import { ApiError, BookmarkService, type LiliOutput, LiliService } from '$lib/api/openapi';
+    import { ApiError, BookmarkService, type LiliOutput, LiliService, type Link } from '$lib/api/openapi';
     import { api_request, error_text } from '$lib/api_request';
+    import { id_is_new, id_new } from '$lib/background/task';
+    import { id_real, tasks_send, tasks_settled } from '$lib/background/task_send.svelte';
+    import WebsiteIcon from '$lib/components/WebsiteIcon.svelte';
     import { WEBSITE_NAME, WEBSITE_URL } from '$lib/constants';
-    import ButtonSpinner from '$lib/dialog/ButtonSpinner.svelte';
     import ConfirmDialog from '$lib/dialog/ConfirmDialog.svelte';
     import ErrorText from '$lib/dialog/ErrorText.svelte';
+    import InboxView from '$lib/inbox/InboxView.svelte';
     import LinkRow from '$lib/lists/LinkRow.svelte';
-    import { list_has_page, pages_add } from '$lib/lists/lists';
+    import { link_of_page, list_has_page } from '$lib/lists/lists';
     import Menu from '$lib/menu/Menu.svelte';
     import type { MenuGroup } from '$lib/menu/menu';
     import { type Page, page_can_be_saved } from '$lib/save/page';
-    import { stored_inbox_change } from '$lib/save/stored_inbox';
+    import { links_shift } from '$lib/save/links_shift';
+    import { lists } from '$lib/save/list_targets.svelte';
     import { inbox_store, lili_id_open } from '$lib/stores.svelte';
     import type { PageProps } from './$types';
 
@@ -23,11 +27,13 @@
     let list = $state<LiliOutput | undefined>(
         untrack(() => (inbox_store.value?.id === data.lili_id ? inbox_store.value : undefined))
     );
+    /** The stored links of the inbox show at once, but the user can sort only the current ones. */
+    let is_loaded = $state(false);
     let error = $state('');
-    let is_adding = $state(false);
     let is_deleting = $state(false);
 
-    const is_inbox = $derived(data.lili_id === inbox_store.value?.id);
+    const lili_id = $derived(id_real(data.lili_id));
+    const is_inbox = $derived(lili_id === inbox_store.value?.id);
     const list_text = $derived(is_inbox ? 'your inbox' : 'the list');
     const can_edit = $derived(list?.permissions.includes('edit') === true);
     const has_page = $derived(list !== undefined && list_has_page(list, data.page_current));
@@ -43,11 +49,16 @@
     }
 
     onMount(() => {
-        lili_id_open.value = data.lili_id;
+        let is_closed = false;
         attempt(async () => {
+            // The list can be new, or get the page at this moment.
+            await tasks_settled();
+            if (is_closed) return;
+            lili_id_open.value = lili_id;
             try {
-                const list_now = await api_request(() => LiliService.liliIdGet({ id: data.lili_id }));
+                const list_now = await api_request(() => LiliService.liliIdGet({ id: lili_id }));
                 list = list_now;
+                is_loaded = true;
                 if (is_inbox) inbox_store.value = list_now;
             } catch (reason) {
                 const is_gone = reason instanceof ApiError && [403, 404].includes(reason.status);
@@ -56,18 +67,34 @@
             }
         });
         // Runs when the user goes to a different view, but not when the popup closes.
-        return () => (lili_id_open.value = null);
+        return () => {
+            is_closed = true;
+            lili_id_open.value = null;
+        };
     });
 
+    const target_of = ({ id, name }: LiliOutput) => ({ id, name, is_inbox });
+
+    /** Shows the links at once. If the API refuses them, they go away again. */
     async function add(list: LiliOutput, pages: Page[]) {
-        if (is_adding) return;
-        is_adding = true;
+        const links = pages.map((page) => ({ ...link_of_page(page), id: id_new() }));
+        list.links = [...links, ...list.links];
+        links_shift(links, { from: null, to: target_of(list) });
         await attempt(async () => {
-            const links = await pages_add(list.id, pages);
-            list.links = [...links, ...list.links];
-            stored_inbox_change(links, list.id);
+            try {
+                await tasks_send([{ kind: 'links_add', list_id: list.id, links }]);
+                list.links = list.links.map((link) => ({ ...link, id: id_real(link.id) }));
+            } catch (reason) {
+                links_shift(links, { from: target_of(list), to: null });
+                list.links = list.links.filter(({ id }) => !links.some((link) => link.id === id));
+                throw reason;
+            }
         });
-        is_adding = false;
+    }
+
+    function link_deleted(list: LiliOutput, link: Link) {
+        links_shift([link], { from: target_of(list), to: null });
+        list.links = list.links.filter(({ id }) => id !== link.id);
     }
 
     const bookmark_toggle = (list: LiliOutput) =>
@@ -84,6 +111,7 @@
 
     async function list_delete(list: LiliOutput) {
         await api_request(() => LiliService.liliIdDelete({ id: list.id }));
+        lists.remove(list.id);
         await goto('/');
     }
 
@@ -91,14 +119,6 @@
         const groups: MenuGroup[] = [
             {
                 items: [
-                    {
-                        label: `Open on ${WEBSITE_NAME}`,
-                        icon: 'fa-solid fa-arrow-up-right-from-square',
-                        onselect: () =>
-                            chrome.tabs.create({
-                                url: is_inbox ? `${WEBSITE_URL}/inbox` : `${WEBSITE_URL}/lili/${list.id}`
-                            })
-                    },
                     {
                         label: 'Open all links in tabs',
                         icon: 'fa-solid fa-window-restore',
@@ -142,7 +162,7 @@
     }
 </script>
 
-<div class="flex h-full flex-col gap-2 p-6 pb-0">
+<div class="flex h-full flex-col gap-2 px-6 pt-4">
     {#if list}
         {@const shown = list}
         <ConfirmDialog
@@ -152,46 +172,68 @@
             action="Delete list"
             onconfirm={() => list_delete(shown)}
         />
-        <div class="flex h-7 items-center justify-between gap-3">
-            <h1 class="truncate text-xl font-bold" title={shown.name}>{shown.name}</h1>
-            <Menu label="Actions for this list" groups={groups_of(shown)} class="btn-ghost size-11" />
+        <div class="flex h-10 shrink-0 items-center gap-1">
+            <h1 class="min-w-0 grow truncate text-xl font-bold" title={shown.name}>{shown.name}</h1>
+            {#if can_edit && !is_inbox && page_can_be_saved(data.page_current)}
+                {@const label = has_page ? 'This tab is in the list' : 'Save this tab here'}
+                <button
+                    type="button"
+                    class="btn btn-square size-10 btn-ghost aria-disabled:cursor-default aria-disabled:bg-transparent"
+                    aria-disabled={has_page}
+                    aria-label={label}
+                    title={label}
+                    onclick={() => !has_page && add(shown, [data.page_current])}
+                >
+                    <i class={['fa-solid', has_page ? 'fa-check text-success' : 'fa-angles-down']} aria-hidden="true"
+                    ></i>
+                </button>
+            {/if}
+            <a
+                class="btn btn-square size-10 btn-ghost"
+                href={is_inbox ? `${WEBSITE_URL}/inbox` : `${WEBSITE_URL}/lili/${shown.id}`}
+                target="_blank"
+                aria-label="Open on {WEBSITE_NAME}"
+                title="Open on {WEBSITE_NAME}"
+            >
+                <WebsiteIcon />
+            </a>
+            <Menu
+                label="Actions for this list"
+                groups={groups_of(shown)}
+                icon="fa-bars"
+                class="size-10 btn-ghost text-lg aria-expanded:bg-base-300"
+            />
         </div>
         <p class="line-clamp-2 shrink-0 text-sm text-base-content/70 empty:hidden" title={shown.description}>
             {shown.description}
         </p>
-        {#if can_edit && page_can_be_saved(data.page_current)}
-            <button
-                type="button"
-                class="btn mt-2 w-full shrink-0 aria-disabled:bg-transparent aria-disabled:text-base-content"
-                aria-disabled={has_page}
-                onclick={() => !has_page && add(shown, [data.page_current])}
-            >
-                <i class={['fa-solid', has_page ? 'fa-check text-success' : 'fa-plus']} aria-hidden="true"></i>
-                {has_page ? `This website is in ${list_text}` : 'Save this website here'}
-                {#if is_adding}<ButtonSpinner />{/if}
-            </button>
-        {/if}
-        <ErrorText text={error} />
+        {#if error}<ErrorText text={error} />{/if}
         <div class="relative -mx-2 min-h-0 grow overflow-y-scroll pb-4">
-            {#each shown.links as link, index (link.id)}
-                {#if link.is_section}
-                    <h2 class="px-2 pt-4 pb-1 font-bold wrap-anywhere">{link.name}</h2>
-                {:else}
-                    <LinkRow
-                        {link}
-                        {can_edit}
-                        onsave={(changed) => (shown.links[index] = changed)}
-                        ondelete={() => {
-                            stored_inbox_change([$state.snapshot(link)], null);
-                            shown.links = shown.links.filter(({ id }) => id !== link.id);
-                        }}
-                    />
-                {/if}
+            {#if is_inbox}
+                <InboxView
+                    inbox_id={shown.id}
+                    links={shown.links}
+                    {is_loaded}
+                    onsave={(changed) =>
+                        (shown.links = shown.links.map((link) => (link.id === changed.id ? changed : link)))}
+                    ondelete={(link) => link_deleted(shown, link)}
+                />
             {:else}
-                <p class="px-2 text-sm text-base-content/70">
-                    {is_inbox ? 'Your inbox is empty.' : 'This list has no links yet.'}
-                </p>
-            {/each}
+                {#each shown.links as link, index (link.id)}
+                    {#if link.is_section}
+                        <h2 class="px-2 pt-4 pb-1 font-bold wrap-anywhere">{link.name}</h2>
+                    {:else}
+                        <LinkRow
+                            {link}
+                            can_edit={can_edit && !id_is_new(link.id)}
+                            onsave={(changed) => (shown.links[index] = changed)}
+                            ondelete={() => link_deleted(shown, link)}
+                        />
+                    {/if}
+                {:else}
+                    <p class="px-2 text-sm text-base-content/70">This list has no links yet.</p>
+                {/each}
+            {/if}
         </div>
     {:else if error}
         <h1 class="text-xl font-bold">List</h1>

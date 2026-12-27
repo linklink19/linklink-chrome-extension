@@ -2,6 +2,7 @@
 <script lang="ts">
     import { onMount } from 'svelte';
     import { error_text } from '$lib/api_request';
+    import WebsiteIcon from '$lib/components/WebsiteIcon.svelte';
     import ErrorText from '$lib/dialog/ErrorText.svelte';
     import { WEBSITE_NAME, WEBSITE_URL } from '$lib/constants';
     import { account_check } from './account_check.svelte';
@@ -29,7 +30,7 @@
         </p>
         <div class="flex gap-2">
             <a class="btn btn-main" href="{WEBSITE_URL}/login" target="_blank">Log in on {WEBSITE_NAME}</a>
-            <a class="btn btn-ghost" href={WEBSITE_URL} target="_blank">See linklink.ink</a>
+            <a class="btn btn-ghost" href={WEBSITE_URL} target="_blank">See linklink.ink <WebsiteIcon /></a>
         </div>
     {/if}
 </div>

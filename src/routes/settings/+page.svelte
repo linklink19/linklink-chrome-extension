@@ -88,8 +88,8 @@
     </button>
 {/snippet}
 
-<div class="flex h-full flex-col gap-6 p-6">
-    <h1 class="text-xl font-bold">Settings</h1>
+<div class="flex h-full flex-col gap-4 px-6 pt-4">
+    <h1 class="flex h-10 shrink-0 items-center text-xl font-bold">Settings</h1>
 
     {#if account}
         <section class="flex min-h-11 items-center gap-3 border-b pb-6" aria-label="Account">
@@ -107,7 +107,7 @@
             'label',
             'save-mode',
             'Move links without asking',
-            'New links go directly to the list that fits.',
+            'On: a new link goes to the list that fits, and you can take it back. Off: it goes to your inbox, with a suggestion.',
             save_mode_control
         )}
         {@render setting('div', 'shortcut', 'Shortcut', 'Saves the website to your inbox.', shortcut_control)}

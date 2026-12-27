@@ -1,8 +1,16 @@
 // Saves without the popup: a keyboard shortcut, and an entry in the right-click menu of a page or a link.
 import { api_configure } from '$lib/api_configure';
-import { background_save_clear, background_save_set, save_view_want } from '$lib/save/background_save';
+import { task_run } from '$lib/background/task_run';
+import type { Task } from '$lib/background/task';
+import {
+    background_save_clear,
+    background_save_set,
+    background_save_is_waiting,
+    save_view_want
+} from '$lib/save/background_save';
+import { link_sorted_get } from '$lib/save/inbox_api';
 import { type Page, page_can_be_saved, page_of_tab } from '$lib/save/page';
-import { page_save } from '$lib/save/page_save';
+import { page_save, type PageSaved } from '$lib/save/page_save';
 
 const BADGE_SECONDS = 6;
 const WEB_PAGES = ['http://*/*', 'https://*/*'];
@@ -35,6 +43,13 @@ chrome.commands.onCommand.addListener((command, tab) => {
     if (command === 'save_page' && tab) save(page_of_tab(tab));
 });
 
+// The popup gives its changes to this worker, so that they finish also if it closes.
+chrome.runtime.onMessage.addListener((task: Task, _sender, answer) => {
+    task_run(task).then(answer);
+    // The answer comes later.
+    return true;
+});
+
 // The website asks if the extension is installed. Chrome lets only the sites in `externally_connectable` ask.
 chrome.runtime.onMessageExternal.addListener((_message, _sender, answer) => {
     answer(true);
@@ -52,13 +67,30 @@ async function save(page: Page) {
         const saved = await page_save(page);
         await background_save_set(saved);
         await badge_set('✓', '#57de1e');
+        const sorted = await page_sorted(saved);
+        // The user opened the popup in the meantime, and it shows the result itself.
+        if (!(await background_save_is_waiting())) return;
+        await background_save_set(sorted);
         const { isOnToolbar: is_badge_visible } = await chrome.action.getUserSettings();
-        if (saved.suggestion || !is_badge_visible) await popup_open();
+        if ((sorted.list.is_inbox && sorted.suggestion) || !is_badge_visible) await popup_open();
         else setTimeout(background_save_clear, BADGE_SECONDS * 1000);
     } catch (error) {
         console.warn(error);
         await badge_set('!', '#e15e83');
         await popup_open();
+    }
+}
+
+/** With the suggestion, or the list where the server moved the link. Without an answer, the link is in the inbox. */
+async function page_sorted(saved: PageSaved): Promise<PageSaved> {
+    const guard_done = saved.suggestion !== null || !saved.list.is_inbox;
+    if (guard_done) return saved;
+    try {
+        const { link, list, suggestion } = await link_sorted_get(saved.link.id);
+        return { ...saved, link, list, suggestion };
+    } catch (error) {
+        console.warn(error);
+        return saved;
     }
 }
 

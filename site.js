@@ -13,3 +13,4 @@ if (name !== 'production' && name !== 'dev') {
 
 export const site_is_dev = name === 'dev';
 export const site = SITES[name];
+export const site_dev = SITES.dev;

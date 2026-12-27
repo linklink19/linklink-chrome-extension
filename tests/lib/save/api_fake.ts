@@ -3,12 +3,13 @@ import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { Link, ListTarget } from '../../../src/lib/api/openapi';
+import type { Link, ListTarget, Suggestion } from '../../../src/lib/api/openapi';
 
 interface List {
     id: string;
     name: string;
     links: Link[];
+    color: string | null;
 }
 
 export interface Scenario {
@@ -20,9 +21,14 @@ export interface Scenario {
     earlier?: { url: string; lists: string[] };
     /** The name of the list that LinkLink suggests for each new link. */
     suggestion?: string;
+    /** The server moves a new link to the suggested list. */
+    is_automatic?: boolean;
 }
 
 const PINS_COUNT_MAX = 100;
+const WAIT_MS_MAX = 5000;
+const WAIT_STEP_MS = 20;
+const COLORS = ['#e8a33d', '#c65d4a', '#5aa9e6', '#8fd14f', '#b58cf0', '#f2c14e', null];
 
 class Refusal {
     status: number;
@@ -52,10 +58,14 @@ const link_new = (list_id: string, url: string, name = url): Link => ({
 
 function list_new(name: string, urls: string[] = []): List {
     const id = randomUUID();
-    return { id, name, links: urls.map((url) => link_new(id, url)) };
+    return { id, name, links: urls.map((url) => link_new(id, url)), color: null };
 }
 
 const path_is_pin = (operation: string) => operation.split(' ')[1].startsWith('/pin/');
+
+/** The same name for each link. */
+const operation_kind = (operation: string) =>
+    operation.replace(/^GET \/inbox\/links\/.+/, 'GET /inbox/links/{link_id}');
 
 export class ApiFake {
     /** The operations that fail, for example `POST /link/move`. */
@@ -63,6 +73,7 @@ export class ApiFake {
     inbox = list_new('Inbox');
     lists: List[] = [];
     suggestion?: string;
+    is_automatic = false;
     is_logged_in = true;
     /** The name of a list of someone else that the user can only read. The API gives it only as a pin. */
     list_foreign: string | null = null;
@@ -78,7 +89,7 @@ export class ApiFake {
             response.setHeader('Access-Control-Allow-Origin', request.headers.origin ?? '*');
             response.setHeader('Access-Control-Allow-Credentials', 'true');
             response.setHeader('Access-Control-Allow-Headers', 'content-type');
-            response.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE');
+            response.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE');
             if (request.method === 'OPTIONS') {
                 response.writeHead(204).end();
                 return;
@@ -88,10 +99,11 @@ export class ApiFake {
             const { pathname: path, searchParams } = new URL(request.url!, 'http://localhost');
             const operation = `${request.method} ${path}`;
             this.operations.push(operation);
-            await this.#waits.get(operation);
-            const answer = this.failures.has(operation)
-                ? undefined
-                : this.#answer(operation, body === '' ? null : JSON.parse(body), searchParams);
+            await this.#waits.get(operation_kind(operation));
+            const answer =
+                this.failures.has(operation) || this.failures.has(operation_kind(operation))
+                    ? undefined
+                    : this.#answer(operation, body === '' ? null : JSON.parse(body), searchParams);
             response.setHeader('Content-Type', 'application/json');
             if (answer instanceof Refusal) {
                 response.writeHead(answer.status).end(JSON.stringify({ detail: answer.detail }));
@@ -112,7 +124,7 @@ export class ApiFake {
         this.#server.closeAllConnections();
     }
 
-    scenario_set({ lists, inbox, suggestion, earlier }: Scenario) {
+    scenario_set({ lists, inbox, suggestion, is_automatic = false, earlier }: Scenario) {
         this.failures.clear();
         this.#waits.clear();
         this.operations = [];
@@ -129,7 +141,9 @@ export class ApiFake {
         );
         for (const list of this.lists.filter(({ name }) => earlier?.lists.includes(name)))
             list.links.unshift({ ...link_new(list.id, earlier!.url), description: `From ${list.name}` });
+        this.lists.forEach((list, index) => (list.color = COLORS[index % COLORS.length]));
         this.suggestion = suggestion;
+        this.is_automatic = is_automatic;
     }
 
     /** The requests of this operation get no answer until the function that this gives runs. */
@@ -145,6 +159,25 @@ export class ApiFake {
     /** The names of the lists with this address. */
     places(url: string): string[] {
         return this.#all.filter(({ links }) => links.some((link) => link.url === url)).map(({ name }) => name);
+    }
+
+    /** Waits until the API has the address in exactly these lists. */
+    async places_wait(url: string, names: string[]) {
+        const names_sorted = names.toSorted().join();
+        const is_equal = () => this.places(url).sort().join() === names_sorted;
+        await this.wait(is_equal, () => `The link is in: ${this.places(url)}. Expected: ${names_sorted}`);
+    }
+
+    /** Waits for a request that the popup does not wait for. */
+    async wait(is_true: () => boolean, text = () => 'The API did not get the request') {
+        const end_ms = performance.now() + WAIT_MS_MAX;
+        while (!is_true()) {
+            if (performance.now() > end_ms) throw new Error(text());
+            await new Promise((resolve) => setTimeout(resolve, WAIT_STEP_MS));
+        }
+        // Nothing may come after that.
+        await new Promise((resolve) => setTimeout(resolve, WAIT_STEP_MS));
+        if (!is_true()) throw new Error(text());
     }
 
     get #all(): List[] {
@@ -173,23 +206,41 @@ export class ApiFake {
         if (operation === 'GET /inbox/targets')
             return this.lists
                 .filter(({ name }) => name !== this.list_foreign)
-                .map(({ id, name, links }) => ({ id, name, n_links: links.length }));
+                .map(({ id, name, links, color }) => ({ id, name, n_links: links.length, color }));
 
         if (operation === 'POST /inbox/links') {
             const known = this.inbox.links.find(({ url }) => url === body.url);
             const link = known ?? link_new(this.inbox.id, body.url, body.name);
             if (!known) this.inbox.links.unshift(link);
-            const list = this.lists.find(({ name }) => name === this.suggestion);
-            const suggestion = list && !known ? { lili_id: list.id, list_name: list.name } : null;
-            return { link, link_is_new: !known, list: this.#target(this.inbox), suggestion };
+            return { link, link_is_new: !known, list: this.#target(this.inbox), suggestion: null, choices: [] };
         }
-        if (operation === 'GET /lili/') {
-            const offset = Number(query.get('offset'));
-            return this.lists
+        if (operation_kind(operation) === 'GET /inbox/links/{link_id}') {
+            const link_id = operation.split('/').at(-1);
+            const has_link = ({ links }: List) => links.some(({ id }) => id === link_id);
+            const list_suggested = this.lists.find(({ name }) => name === this.suggestion);
+            if (this.is_automatic && list_suggested && has_link(this.inbox)) {
+                const links = this.#links_take([link_id!]);
+                list_suggested.links.push(...links);
+            }
+            const list = this.#all.find(has_link);
+            if (!list) return new Refusal(404, 'Not Found');
+            const link = list.links.find(({ id }) => id === link_id);
+            return { link, list: this.#target(list), ...this.#answer_suggestion(), is_sorting: false };
+        }
+        if (operation === 'GET /inbox/suggestions')
+            return this.inbox.links.map(({ id }) => ({ link_id: id, ...this.#answer_suggestion() }));
+        if (operation === 'GET /account/settings' || operation === 'PUT /account/settings') {
+            if (body) this.is_automatic = body.save_mode === 'automatic';
+            return { save_mode: this.is_automatic ? 'automatic' : 'confirm' };
+        }
+        if (operation === 'GET /link/places')
+            return this.#all
                 .filter(({ name }) => name !== this.list_foreign)
-                .slice(offset, offset + Number(query.get('limit')))
-                .map(this.output);
-        }
+                .flatMap(({ id, links }) =>
+                    links
+                        .filter(({ url }) => url === query.get('url'))
+                        .map((link) => ({ lili_id: id, link_id: link.id }))
+                );
         if (operation === 'POST /lili/') {
             const list = list_new(body.name);
             list.links = body.links.map((link: Link) => ({ ...link, id: randomUUID(), lili_id: list.id }));
@@ -231,6 +282,12 @@ export class ApiFake {
             return (this.pinned_ids = ids);
         }
         return this.pinned_ids.flatMap((id) => this.lists.filter((list) => list.id === id)).map(this.output);
+    }
+
+    #answer_suggestion(): { suggestion: Suggestion | null; choices: Suggestion[] } {
+        const list = this.lists.find(({ name }) => name === this.suggestion);
+        const suggestion = list ? { lili_id: list.id, list_name: list.name } : null;
+        return { suggestion, choices: suggestion ? [suggestion] : [] };
     }
 
     #links_take(ids: string[]): Link[] {

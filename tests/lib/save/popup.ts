@@ -10,6 +10,7 @@ import { ApiFake, type Scenario } from './api_fake.ts';
 export const PAGE = { url: 'https://spoons.example/', title: 'Spoon workshop' };
 
 const CHROME_FAKE = `{
+    let worker;
     const area = () => {
         const values = {};
         return {
@@ -19,8 +20,21 @@ const CHROME_FAKE = `{
         };
     };
     Object.assign((window.chrome ??= {}), {
+        runtime: {
+            // The service worker runs in the page. It gets and gives only data, as in Chrome.
+            sendMessage: async (task) => {
+                // One time, so that no task goes before an earlier one.
+                worker ??= import('/src/lib/background/task_run.ts');
+                const { task_run } = await worker;
+                return JSON.parse(JSON.stringify(await task_run(JSON.parse(JSON.stringify(task)))));
+            }
+        },
+        commands: { getAll: async () => [{ name: 'save_page', shortcut: '⌥⇧S' }] },
         tabs: {
-            query: async () => [{ active: true, ...(window.tab_active ?? ${JSON.stringify(PAGE)}) }],
+            query: async () => [
+                { active: true, ...(window.tab_active ?? ${JSON.stringify(PAGE)}) },
+                ...(window.tabs_others ?? [])
+            ],
             create: async ({ url }) => void (window.url_created = url)
         },
         action: { setBadgeText: async () => {} },
@@ -33,10 +47,18 @@ export const find = (selector: string, text: string) =>
     `[...document.querySelectorAll('${selector}')].find((element) => element.innerText.includes('${text}'))`;
 export const row = (name: string) => find('ul[aria-label="Lists"] > li', name);
 export const undo = find('button', 'Undo');
-export const message = `${undo}.closest('.group')`;
+export const message = `document.querySelector('[aria-label="Last action"]')`;
+/** The part of a row that opens the list. */
+export const row_open = (name: string) => `${row(name)}.querySelector('a')`;
+/** The button of a row, which shows only under the pointer. Before its first hover, the name is under the pointer. */
+const row_button = (name: string) => `${row(name)}.querySelector('button.btn-row')`;
+export async function row_press(page: BrowserPage, name: string, click_count = 1) {
+    await rows_rest(page);
+    await page.press(row_button(name), click_count);
+}
 export const message_is = (page: BrowserPage, text: string) =>
-    page.wait_for(`${message}.innerText.includes('${text}')`);
-export const message_is_gone = (page: BrowserPage) => page.wait_for(`!${undo}`);
+    page.wait_for(`${message}?.innerText.includes('${text}')`);
+export const message_is_gone = (page: BrowserPage) => page.wait_for(`!${message}`);
 export const menu_button = (name: string) => `document.querySelector('button[aria-label="Actions for ${name}"]')`;
 /** An item can have a hint in its second line. */
 export const menu_item = (label: string) =>
@@ -82,7 +104,11 @@ export async function popup_start() {
             return page;
         },
         /** Opens the popup with only these values in the storage of the browser. Without `tab`, the active tab is `PAGE`. */
-        async open_stored(stored: Record<string, unknown>, tab?: { url: string; title: string }) {
+        async open_stored(
+            stored: Record<string, unknown>,
+            tab?: { url: string; title: string },
+            tabs_others: { url: string; title: string }[] = []
+        ) {
             const storage_set = `if (location.protocol === 'http:' && !sessionStorage.is_started) {
                 sessionStorage.is_started = 'true';
                 localStorage.clear();
@@ -90,7 +116,7 @@ export async function popup_start() {
                     localStorage.setItem(key, JSON.stringify(value));
             }`;
             const page = await browser.page_open({
-                script_first: `window.tab_active = ${JSON.stringify(tab)};\n${CHROME_FAKE}\n${storage_set}`
+                script_first: `window.tab_active = ${JSON.stringify(tab)};\nwindow.tabs_others = ${JSON.stringify(tabs_others)};\n${CHROME_FAKE}\n${storage_set}`
             });
             const open_again = () => page.goto(`http://127.0.0.1:${port}/`);
             await open_again();

@@ -1,9 +1,10 @@
 <!-- The pages that an earlier save could not send. The answer shows in the same row. -->
 <script lang="ts">
     import { error_text } from '$lib/api_request';
+    import { id_new } from '$lib/background/task';
+    import { tasks_send } from '$lib/background/task_send.svelte';
     import ButtonSpinner from '$lib/dialog/ButtonSpinner.svelte';
     import type { Page } from './page';
-    import { page_save } from './page_save';
     import { saves_failed_remove } from './saves_failed';
     import { stored_inbox_change } from './stored_inbox';
 
@@ -30,10 +31,9 @@
         step = 'saving';
         error = '';
         try {
-            for (const page of pages) {
-                const { link, list } = await page_save(page);
-                stored_inbox_change([link], list.id);
-            }
+            const tasks = pages.map((page) => ({ kind: 'page_save' as const, page, link_id: id_new() }));
+            const links = (await tasks_send(tasks)).flatMap(({ saved }) => saved?.link ?? []);
+            stored_inbox_change(links, true);
             step = 'saved';
             ondone();
         } catch (reason) {
@@ -43,7 +43,7 @@
     }
 
     async function discard() {
-        for (const page of pages) await saves_failed_remove(page);
+        await saves_failed_remove(pages);
         step = 'discarded';
         ondone();
     }

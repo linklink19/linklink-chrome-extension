@@ -5,6 +5,7 @@
 export type LinkSaveInput = {
     description?: (string | null);
     name?: (string | null);
+    sort?: ('none' | 'suggest' | 'move' | 'save_mode' | null);
     url: string;
 };
 

@@ -8,7 +8,7 @@
     import { account_check, account_status } from '$lib/account/account_check.svelte';
     import Avatar from '$lib/account/Avatar.svelte';
     import LoginView from '$lib/account/LoginView.svelte';
-    import Logo3 from '$lib/components/logo/logo3.svelte';
+    import LogoSymbol from '$lib/components/logo/logo_symbol.svelte';
     import { WEBSITE_NAME, WEBSITE_URL } from '$lib/constants';
     import { account_info_store, inbox_store, lili_id_open } from '$lib/stores.svelte';
     import type { LayoutProps } from './$types';
@@ -40,24 +40,39 @@
 
 <div class="flex h-[600px] w-[560px] flex-col overflow-hidden text-base-content">
     <header class="flex h-14 shrink-0 items-center justify-between bg-base-300 px-2">
-        {#if path === '' || !account}
+        <div class="flex items-center gap-1">
             <a
-                class="flex h-10 items-center rounded-field px-4 hover:bg-neutral"
+                class="flex size-10 items-center justify-center rounded-field hover:bg-neutral"
                 href={WEBSITE_URL}
                 target="_blank"
                 title="Open {WEBSITE_NAME}"
-                aria-label="LinkLink, open linklink.ink"
+                aria-label="LinkLink, open {WEBSITE_NAME}"
             >
-                <Logo3 />
+                <LogoSymbol class="size-7" />
             </a>
-        {:else}
-            <a class="flex h-10 items-center gap-2 rounded-field px-4 hover:bg-neutral" href="/">
-                <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
-                Save website
-            </a>
-        {/if}
+            {#if path !== '' && account}
+                <a class="flex h-10 items-center gap-2 rounded-field px-3 hover:bg-neutral" href="/">
+                    <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+                    Back
+                </a>
+            {/if}
+        </div>
         {#if account}
             <nav class="flex items-center gap-1" aria-label="Main">
+                {#if data.pages_of_window.length > 1}
+                    <a
+                        class={[
+                            'flex h-10 items-center gap-2 rounded-field px-3 hover:bg-neutral',
+                            path === '/tabs' && 'bg-neutral'
+                        ]}
+                        href="/tabs"
+                        aria-current={path === '/tabs' ? 'page' : undefined}
+                        title="Save all {data.pages_of_window.length} tabs of this window in one list"
+                    >
+                        <i class="fa-solid fa-layer-group" aria-hidden="true"></i>
+                        Save all tabs
+                    </a>
+                {/if}
                 <a
                     class={[
                         'flex h-10 items-center gap-2 rounded-field px-3 hover:bg-neutral',
@@ -97,7 +112,7 @@
                 {#snippet failed()}
                     <div class="flex flex-col items-start gap-6 p-6">
                         <h1 class="text-xl font-bold">LinkLink cannot show this</h1>
-                        <button type="button" class="btn" onclick={start_again}>Go to “Save website”</button>
+                        <button type="button" class="btn" onclick={start_again}>Start again</button>
                     </div>
                 {/snippet}
             </svelte:boundary>

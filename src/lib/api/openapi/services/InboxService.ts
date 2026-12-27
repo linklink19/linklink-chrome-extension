@@ -6,6 +6,7 @@ import type { InboxTarget } from '../models/InboxTarget';
 import type { LiliOutput } from '../models/LiliOutput';
 import type { LinkSaved } from '../models/LinkSaved';
 import type { LinkSaveInput } from '../models/LinkSaveInput';
+import type { LinkSorted } from '../models/LinkSorted';
 import type { LinkSuggestion } from '../models/LinkSuggestion';
 import type { CancelablePromise } from '../core/CancelablePromise';
 import { OpenAPI } from '../core/OpenAPI';
@@ -35,7 +36,7 @@ export class InboxService {
     }
     /**
      *  Save
-     * Save a link to the inbox, or to the suggested list when the save mode is automatic.
+     * Save a link to the inbox. With `sort`, the answer comes immediately, and the server finds the title and the list after it. Without `sort`, the answer waits for them for a short time.
      * @returns LinkSaved Successful Response
      * @throws ApiError
      */
@@ -60,8 +61,35 @@ export class InboxService {
         });
     }
     /**
+     *  Sorted Read
+     * Wait until the server is done with a saved link. Get the link, its list and the suggestion.
+     * @returns LinkSorted Successful Response
+     * @throws ApiError
+     */
+    public static inboxLinksLinkIdGet({
+        linkId,
+        authToken,
+    }: {
+        linkId: string,
+        authToken?: (string | null),
+    }): CancelablePromise<LinkSorted> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/inbox/links/{link_id}',
+            path: {
+                'link_id': linkId,
+            },
+            cookies: {
+                'auth_token': authToken,
+            },
+            errors: {
+                422: `Validation Error`,
+            },
+        });
+    }
+    /**
      *  Suggestions
-     * Get the links of the inbox that have a suggested list.
+     * Get the links of the inbox that have a suggested list, lists to choose from, or no matching list. A link without an answer yet is not here.
      * @returns LinkSuggestion Successful Response
      * @throws ApiError
      */

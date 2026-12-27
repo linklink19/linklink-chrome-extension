@@ -14,13 +14,13 @@ import {
     PAGE,
     popup_start,
     row,
+    row_press,
     rows_rest,
     undo
 } from './popup.ts';
 
 const LISTS = ['Spoon carving', 'Mushrooms of Europe', 'Shoemaking', 'Skiing', 'Recipes', 'Tech blogs', 'Films'];
 const REMOVE_GUARD_MS = 500;
-const LISTS_COUNT_STEP = 100;
 
 let popup: Awaited<ReturnType<typeof popup_start>>;
 before(async () => (popup = await popup_start()));
@@ -41,18 +41,24 @@ async function run({ lists_earlier = [], ...scenario }: Start, body: (page: Brow
 
 const field = `document.querySelector('input')`;
 const inbox_button = `document.querySelector('button[aria-label$=" inbox"]')`;
-const places = () => popup.api.places(PAGE.url).sort();
-const list_names = () => popup.api.lists.map(({ name }) => name);
+const places_are = (names: string[]) => popup.api.places_wait(PAGE.url, names);
+const list_names_are = (names: string[]) =>
+    popup.api.wait(
+        () => popup.api.lists.map(({ name }) => name).join() === names.join(),
+        () => `The lists are: ${popup.api.lists.map(({ name }) => name)}`
+    );
 const link_in = (name: string) => popup.api.lists.find((list) => list.name === name)!.links[0];
 const label_active = `document.activeElement.getAttribute('aria-label')`;
 /** The names of the rows with a check mark, from the top. */
 const MARKS = `[...document.querySelectorAll('ul[aria-label="Lists"] > li')]
-    .filter((row) => row.querySelector('.fa-circle-check')).map((row) => row.querySelector('span[title]').title)`;
+    .filter((row) => row.querySelector('.fa-circle-check')).map((row) => row.querySelector('a').title)`;
 const marks_are = (page: BrowserPage, names: string[]) =>
     page.wait_for(`JSON.stringify(${MARKS}) === '${JSON.stringify(names)}'`);
 const inbox_is_known = (page: BrowserPage) => page.wait_for(`${inbox_button}.ariaLabel === 'Remove from inbox'`);
 const row_label_is = (page: BrowserPage, name: string, label: string) =>
-    page.wait_for(`${row(name)}.querySelector('button').ariaLabel === '${label}'`);
+    page.wait_for(`${row(name)}.querySelector('button.btn-row').ariaLabel === '${label}'`);
+const row_open_label_is = (page: BrowserPage, name: string, label: string) =>
+    page.wait_for(`${row(name)}.querySelector('a').ariaLabel === '${label}'`);
 async function remove(page: BrowserPage, name: string) {
     await new Promise((resolve) => setTimeout(resolve, REMOVE_GUARD_MS));
     await page.press(`document.querySelector('ul button[aria-label="Remove from ${name}"]')`);
@@ -68,20 +74,21 @@ async function name_type(page: BrowserPage, name: string) {
 test('each list with the website has a mark, and the marks move nothing', async () => {
     const earlier = { url: PAGE.url, lists: ['Shoemaking', 'Films'] };
     popup.api.scenario_set({ lists: LISTS, inbox: [], earlier });
-    const answer = popup.api.hold('GET /lili/');
+    const answer = popup.api.hold('GET /link/places');
     const page = await popup.open_stored({});
     await page.wait_for(`Boolean(${row('Films')})`);
-    const PLACES = `JSON.stringify([...document.querySelectorAll('main input, ul[aria-label="Lists"] > li, ul > li i.w-5, ul button[aria-haspopup]')]
+    const PLACES = `JSON.stringify([...document.querySelectorAll('main input, ul[aria-label="Lists"] > li, ul > li > button:first-child, ul button[aria-haspopup]')]
             .map((element) => element.getBoundingClientRect()))`;
     const places_before = await page.evaluate(PLACES);
     await page.evaluate(`${field}.focus()`);
     for (let index = 0; index < 3; index++) await page.key('ArrowDown');
-    assert.equal(await page.evaluate(label_active), 'Add to Shoemaking, 4 links');
+    await page.key('Tab');
+    assert.equal(await page.evaluate(label_active), 'Add to Shoemaking');
     answer();
     await marks_are(page, ['Shoemaking', 'Films']);
-    // The row has a new button, and the keyboard is still there.
+    // The button has a new text, and the keyboard is still there.
     await page.wait_for(`${label_active} === 'Remove from Shoemaking'`);
-    // No row has another height or place. The names and icons of the marked rows are where they were.
+    // No row has another height or place. The pins and menus of the marked rows are where they were.
     assert.equal(await page.evaluate(PLACES), places_before);
     // Nothing large may be in the storage of the browser.
     assert.equal(await page.evaluate(`JSON.stringify(localStorage).includes('spoons.example')`), false);
@@ -94,25 +101,16 @@ test('a click in the moment of the mark removes nothing', () =>
     run({ lists_earlier: ['Skiing'] }, async (page) => {
         await page.wait_for(`${MARKS}.length === 1`);
         await page.evaluate(`document.querySelector('ul button[aria-label="Remove from Skiing"]').click()`);
-        assert.deepEqual(places(), ['Skiing']);
+        await places_are(['Skiing']);
         await remove(page, 'Skiing');
         await marks_are(page, []);
-        assert.deepEqual(places(), []);
+        await places_are([]);
     }));
-
-test('the marks of an account with many lists', () => {
-    const lists = Array.from({ length: LISTS_COUNT_STEP + 5 }, (_, index) => `List ${index}.`);
-    return run({ lists, lists_earlier: ['List 2.', 'List 104.'] }, async (page) => {
-        await marks_are(page, ['List 2.', 'List 104.']);
-        const requests = popup.api.operations.filter((operation) => operation === 'GET /lili/');
-        assert.equal(requests.length, 2);
-    });
-});
 
 // Without the marks, the user can still save. The end of the rows says that something is absent.
 test('the marks do not load', async () => {
     popup.api.scenario_set({ lists: LISTS, inbox: [], earlier: { url: PAGE.url, lists: ['Skiing'] } });
-    popup.api.failures.add('GET /lili/');
+    popup.api.failures.add('GET /link/places');
     const page = await popup.open_stored({});
     await page.wait_for(`Boolean(${find('button', 'Load lists again')})`);
     assert.equal(await page.evaluate(`document.querySelectorAll('ul[aria-label="Lists"] > li').length`), LISTS.length);
@@ -126,17 +124,17 @@ test('the marks do not load', async () => {
 // The answer is older than the action, so it must not bring the old state back.
 test('an action before the marks arrive', async () => {
     popup.api.scenario_set({ lists: LISTS, inbox: [PAGE.url], earlier: { url: PAGE.url, lists: ['Skiing'] } });
-    const answer = popup.api.hold('GET /lili/');
+    const answer = popup.api.hold('GET /link/places');
     const page = await popup.open_stored({});
-    await inbox_is_known(page);
     await page.wait_for(`Boolean(${row('Recipes')})`);
-    await page.press(row('Recipes'));
+    await row_press(page, 'Recipes');
     await message_is(page, 'Added to Recipes');
     answer();
     await marks_are(page, ['Skiing', 'Recipes']);
+    await inbox_is_known(page);
     await page.press(undo);
     await marks_are(page, ['Skiing']);
-    assert.deepEqual(places(), ['Inbox', 'Skiing']);
+    await places_are(['Inbox', 'Skiing']);
     assert.deepEqual(page.errors, []);
     await page.close();
 });
@@ -147,14 +145,14 @@ test('a pinned list of someone else has a mark, but no way to remove', async () 
     popup.api.pinned_ids = [popup.api.lists.find(({ name }) => name === 'Skiing')!.id];
     const page = await popup.open_stored({});
     await marks_are(page, ['Skiing']);
-    await row_label_is(page, 'Skiing', 'Open Skiing, pinned, has the link, 5 links');
+    await row_open_label_is(page, 'Skiing', 'Open Skiing, pinned, has the link, 5 links');
     // The user has no own copy, so a click adds and there is nothing to keep.
-    await row_label_is(page, 'Recipes', 'Add to Recipes, 1 link');
+    await row_label_is(page, 'Recipes', 'Add to Recipes');
     await menu_open(page, 'Recipes');
     assert.equal(await page.evaluate(`Boolean(${menu_item('Add here too')})`), false);
     await page.key('Escape');
     // Its menu has no "Add here too" also if the user has a copy.
-    await page.press(row('Recipes'));
+    await row_press(page, 'Recipes');
     await message_is(page, 'Added to Recipes');
     await menu_open(page, 'Skiing');
     assert.equal(await page.evaluate(`Boolean(${menu_item('Add here too')})`), false);
@@ -168,42 +166,42 @@ test('a pinned list of someone else has a mark, but no way to remove', async () 
 test('the menu adds the website to a second list, and undo removes only the new link', () =>
     run({ lists_earlier: ['Shoemaking'] }, async (page) => {
         await marks_are(page, ['Shoemaking']);
-        await row_label_is(page, 'Recipes', 'Move to Recipes, 1 link');
+        await row_label_is(page, 'Recipes', 'Move to Recipes');
         await menu_press(page, 'Recipes', 'Add here too');
         await message_is(page, 'Added to Recipes');
         await marks_are(page, ['Shoemaking', 'Recipes']);
-        assert.deepEqual(places(), ['Recipes', 'Shoemaking']);
+        await places_are(['Recipes', 'Shoemaking']);
         // The text of the user goes with the link.
         assert.equal(link_in('Recipes').description, 'From Shoemaking');
         await page.press(undo);
         await message_is_gone(page);
         await marks_are(page, ['Shoemaking']);
-        assert.deepEqual(places(), ['Shoemaking']);
-        await row_label_is(page, 'Recipes', 'Move to Recipes, 1 link');
+        await places_are(['Shoemaking']);
+        await row_label_is(page, 'Recipes', 'Move to Recipes');
     }));
 
 test('a click moves the website out of the only list, and undo brings it back', () =>
     run({ lists_earlier: ['Shoemaking'] }, async (page) => {
         await marks_are(page, ['Shoemaking']);
-        await page.press(row('Recipes'));
+        await row_press(page, 'Recipes');
         await message_is(page, 'Moved to Recipes');
-        assert.deepEqual(places(), ['Recipes']);
+        await places_are(['Recipes']);
         await page.press(undo);
         await marks_are(page, ['Shoemaking']);
-        assert.deepEqual(places(), ['Shoemaking']);
+        await places_are(['Shoemaking']);
     }));
 
 // Nothing says which of the two lists loses its link, so none does.
 test('with two lists a click adds, and "Remove" works for one list', () =>
     run({ lists_earlier: ['Shoemaking', 'Films'] }, async (page) => {
         await marks_are(page, ['Shoemaking', 'Films']);
-        await row_label_is(page, 'Recipes', 'Add to Recipes, 1 link');
-        await page.press(row('Recipes'));
+        await row_label_is(page, 'Recipes', 'Add to Recipes');
+        await row_press(page, 'Recipes');
         await message_is(page, 'Added to Recipes');
-        assert.deepEqual(places(), ['Films', 'Recipes', 'Shoemaking']);
+        await places_are(['Films', 'Recipes', 'Shoemaking']);
         await remove(page, 'Shoemaking');
         await marks_are(page, ['Recipes', 'Films']);
-        assert.deepEqual(places(), ['Films', 'Recipes']);
+        await places_are(['Films', 'Recipes']);
     }));
 
 test('in the inbox and in a list', () =>
@@ -213,18 +211,18 @@ test('in the inbox and in a list', () =>
         // The menu leaves the link in the inbox.
         await menu_press(page, 'Skiing', 'Add here too');
         await message_is(page, 'Added to Skiing');
-        assert.deepEqual(places(), ['Inbox', 'Shoemaking', 'Skiing']);
+        await places_are(['Inbox', 'Shoemaking', 'Skiing']);
         await inbox_is_known(page);
         // A click takes it out of the inbox, and out of no list.
-        await page.press(row('Recipes'));
+        await row_press(page, 'Recipes');
         await message_is(page, 'Added to Recipes');
-        assert.deepEqual(places(), ['Recipes', 'Shoemaking', 'Skiing']);
+        await places_are(['Recipes', 'Shoemaking', 'Skiing']);
         await page.press(undo);
         await inbox_is_known(page);
-        assert.deepEqual(places(), ['Inbox', 'Shoemaking', 'Skiing']);
+        await places_are(['Inbox', 'Shoemaking', 'Skiing']);
         await remove(page, 'Skiing');
         await marks_are(page, ['Shoemaking']);
-        assert.deepEqual(places(), ['Inbox', 'Shoemaking']);
+        await places_are(['Inbox', 'Shoemaking']);
     }));
 
 // The button of the inbox is not a move out of a list that the user chose another day.
@@ -234,12 +232,12 @@ test('the inbox button leaves the list from before as it is', () =>
         assert.equal(await page.evaluate(`${inbox_button}.ariaLabel`), 'Save to inbox');
         await page.press(inbox_button);
         await message_is(page, 'Saved to your inbox');
-        assert.deepEqual(places(), ['Inbox', 'Shoemaking']);
+        await places_are(['Inbox', 'Shoemaking']);
         await page.wait_for(`${inbox_button}.ariaLabel === 'Remove from inbox'`);
         await new Promise((resolve) => setTimeout(resolve, REMOVE_GUARD_MS));
         await page.press(inbox_button);
         await page.wait_for(`${inbox_button}.ariaLabel === 'Save to inbox'`);
-        assert.deepEqual(places(), ['Shoemaking']);
+        await places_are(['Shoemaking']);
         await marks_are(page, ['Shoemaking']);
     }));
 
@@ -249,14 +247,18 @@ test('a suggestion stays open while the menu adds and pins', () =>
         await page.press(inbox_button);
         await page.wait_for(`${find('main', 'Suggested')} !== undefined`);
         await menu_press(page, 'Films', 'Pin to the top');
-        await page.wait_for(`document.querySelector('ul[aria-label="Lists"] > li span[title]').title === 'Films'`);
+        await page.wait_for(`document.querySelector('ul[aria-label="Lists"] > li a').title === 'Films'`);
         await menu_press(page, 'Films', 'Add here too');
         await message_is(page, 'Added to Films');
         await marks_are(page, ['Films', 'Shoemaking']);
         await rows_rest(page);
+        // The question comes back when the time of the message is over.
+        await page.pointer_move(5, 5);
+        await page.evaluate(`void document.querySelector('.time-bar').getAnimations()[0].finish()`);
+        await message_is(page, 'Suggested: Skiing');
         await page.press(find('button', 'OK'));
         await message_is(page, 'Added to Skiing');
-        assert.deepEqual(places(), ['Films', 'Shoemaking', 'Skiing']);
+        await places_are(['Films', 'Shoemaking', 'Skiing']);
         // The pin is still there, and the menu can take it off.
         await menu_press(page, 'Films', 'Unpin');
         await marks_are(page, ['Shoemaking', 'Skiing', 'Films']);
@@ -278,7 +280,7 @@ test('one more list that does not work', () =>
         await menu_press(page, 'Recipes', 'Add here too');
         await page.wait_for(`Boolean(document.querySelector('[role=alert]'))`);
         await marks_are(page, ['Shoemaking']);
-        assert.deepEqual(places(), ['Shoemaking']);
+        await places_are(['Shoemaking']);
     }));
 
 // new names
@@ -289,13 +291,13 @@ test('an empty list from a new name, and undo', () =>
         await name_type(page, 'Pottery');
         await menu_press(page, 'Pottery', 'Make an empty list');
         await message_is(page, 'Made the empty list Pottery');
-        await row_label_is(page, 'Pottery', 'Move to Pottery, 0 links');
-        assert.deepEqual(places(), ['Shoemaking']);
-        assert.deepEqual(list_names(), ['Pottery', ...LISTS]);
+        await row_label_is(page, 'Pottery', 'Move to Pottery');
+        await places_are(['Shoemaking']);
+        await list_names_are(['Pottery', ...LISTS]);
         await page.press(undo);
         await message_is_gone(page);
         await page.wait_for(`${row('Pottery')}.innerText.includes('New list')`);
-        assert.deepEqual(list_names(), LISTS);
+        await list_names_are(LISTS);
     }));
 
 // The user made the list on purpose, so it stays without its link.
@@ -304,12 +306,12 @@ test('an empty list stays after the undo of an add', () =>
         await name_type(page, 'Pottery');
         await menu_press(page, 'Pottery', 'Make an empty list');
         await message_is(page, 'Made the empty list Pottery');
-        await page.press(row('Pottery'));
+        await row_press(page, 'Pottery');
         await message_is(page, 'Added to Pottery');
         await page.press(undo);
         await message_is_gone(page);
-        await row_label_is(page, 'Pottery', 'Add to Pottery, 0 links');
-        assert.deepEqual(list_names(), ['Pottery', ...LISTS]);
+        await row_label_is(page, 'Pottery', 'Add to Pottery');
+        await list_names_are(['Pottery', ...LISTS]);
     }));
 
 test('a new list as the second one, and undo', () =>
@@ -318,12 +320,12 @@ test('a new list as the second one, and undo', () =>
         await name_type(page, 'Pottery');
         await menu_press(page, 'Pottery', 'Add here too');
         await message_is(page, 'Added to Pottery');
-        assert.deepEqual(places(), ['Pottery', 'Shoemaking']);
+        await places_are(['Pottery', 'Shoemaking']);
         assert.equal(link_in('Pottery').description, 'From Shoemaking');
         await page.press(undo);
         await page.wait_for(`${row('Pottery')}.innerText.includes('New list')`);
-        assert.deepEqual(places(), ['Shoemaking']);
-        assert.deepEqual(list_names(), LISTS);
+        await places_are(['Shoemaking']);
+        await list_names_are(LISTS);
     }));
 
 for (const way of ['the menu', 'Enter'])
@@ -335,11 +337,11 @@ for (const way of ['the menu', 'Enter'])
         if (way === 'Enter') await page.key('Enter');
         else await menu_press(page, 'Pottery', 'Make an empty list');
         await message_is(page, 'Made the empty list Pottery');
-        await row_label_is(page, 'Pottery', 'Open Pottery, 0 links');
-        assert.deepEqual(list_names(), ['Pottery', ...LISTS]);
+        await row_open_label_is(page, 'Pottery', 'Open Pottery, 0 links');
+        await list_names_are(['Pottery', ...LISTS]);
         assert.equal(popup.api.lists[0].links.length, 0);
-        // No page to look for, so no large answer.
-        assert.equal(popup.api.operations.includes('GET /lili/'), false);
+        // No page to look for.
+        assert.equal(popup.api.operations.includes('GET /link/places'), false);
         assert.deepEqual(page.errors, []);
         await page.close();
     });
@@ -350,6 +352,7 @@ test('the keyboard reaches all three', () =>
         // one more list
         await page.evaluate(`${field}.focus()`);
         await page.key('ArrowDown');
+        await page.key('Tab');
         await page.key('Tab');
         assert.equal(await page.evaluate(label_active), 'Actions for Spoon carving');
         await page.key('Enter');
@@ -362,14 +365,16 @@ test('the keyboard reaches all three', () =>
         // a mark, and out of one list
         await page.evaluate(`${field}.focus()`);
         for (let index = 0; index < 3; index++) await page.key('ArrowDown');
+        await page.key('Tab');
         assert.equal(await page.evaluate(label_active), 'Remove from Shoemaking');
         await new Promise((resolve) => setTimeout(resolve, REMOVE_GUARD_MS));
         await page.key('Enter');
         await marks_are(page, ['Spoon carving']);
-        assert.deepEqual(places(), ['Spoon carving']);
+        await places_are(['Spoon carving']);
 
         // an empty list
         await name_type(page, 'Pottery');
+        await page.key('ArrowDown');
         await page.key('Tab');
         await page.key('Tab');
         assert.equal(await page.evaluate(label_active), 'Actions for Pottery');

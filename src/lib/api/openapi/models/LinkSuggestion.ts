@@ -4,7 +4,8 @@
 /* eslint-disable */
 import type { Suggestion } from './Suggestion';
 export type LinkSuggestion = {
+    choices: Array<Suggestion>;
     link_id: string;
-    suggestion: Suggestion;
+    suggestion: (Suggestion | null);
 };
 

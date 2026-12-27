@@ -1,7 +1,8 @@
-<!-- A kebab button with a menu of actions. The popover is in the top layer, so that no row or dialog covers it. -->
+<!-- A button with a menu of actions. The popover is in the top layer, so that no row or dialog covers it. -->
 <script lang="ts">
     import type { ClassValue } from 'svelte/elements';
     import { tick } from 'svelte';
+    import WebsiteIcon from '$lib/components/WebsiteIcon.svelte';
     import type { MenuGroup, MenuItem } from './menu';
 
     interface Props {
@@ -9,9 +10,11 @@
         groups: MenuGroup[];
         class?: ClassValue;
         tabindex?: number;
+        /** The icon of the button. */
+        icon?: string;
     }
 
-    let { label, groups, class: class_extra, tabindex }: Props = $props();
+    let { label, groups, class: class_extra, tabindex, icon = 'fa-ellipsis-vertical' }: Props = $props();
 
     const GAP_PX = 4;
     const menu_id = $props.id();
@@ -88,7 +91,7 @@
         menu.showPopover();
     }}
 >
-    <i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i>
+    <i class={['fa-solid', icon]} aria-hidden="true"></i>
 </button>
 
 <ul
@@ -129,15 +132,19 @@
                         onclick={() => select(item)}
                         onpointermove={({ currentTarget }) => currentTarget.focus({ preventScroll: true })}
                     >
-                        <i
-                            class={[
-                                'w-5 text-center',
-                                item.icon,
-                                item.is_disabled && 'opacity-50',
-                                item.is_destructive && 'text-error'
-                            ]}
-                            aria-hidden="true"
-                        ></i>
+                        {#if item.icon === null}
+                            <WebsiteIcon />
+                        {:else}
+                            <i
+                                class={[
+                                    'w-5 text-center',
+                                    item.icon,
+                                    item.is_disabled && 'opacity-50',
+                                    item.is_destructive && 'text-error'
+                                ]}
+                                aria-hidden="true"
+                            ></i>
+                        {/if}
                         <span class="flex flex-col">
                             <span class:opacity-50={item.is_disabled}>{item.label}</span>
                             {#if item.hint}
