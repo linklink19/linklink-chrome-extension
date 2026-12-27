@@ -1,4 +1,4 @@
-// Tests the pins of "Your lists" in Chrome against a fake API.
+// Tests the pins of the popup in Chrome against a fake API.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { popup_start } from '../save/popup.ts';
@@ -73,6 +73,42 @@ test('the pins of the account are at the top in their sequence', () =>
             `[...document.querySelectorAll('li > a')].map((a) => a.innerText.split('\\n')[0])`
         );
         assert.deepEqual(names, ['Inbox', 'Skiing', 'Mushrooms of Europe', 'Spoon carving', 'Shoemaking', 'Recipes']);
+    }));
+
+/** The rows of the save view, from the top. A star is a pin. */
+const TARGETS_SHOWN = `[...document.querySelectorAll('ul[aria-label="Lists"] > li')].map((row) =>
+    row.querySelector('span[title]').title + (row.querySelector('.fa-thumbtack') ? '*' : ''))`;
+const targets_are = (page: ListsPage, names: string[]) =>
+    page.wait_for(`JSON.stringify(${TARGETS_SHOWN}) === '${JSON.stringify(names)}'`);
+
+// The popup opens with the save view, so a pin that shows only in "Your lists" seems to do nothing.
+test('the save view has the pins of the account at the top', () =>
+    run({ account: ['Skiing', 'Mushrooms of Europe'] }, async (page) => {
+        await page.open_again('/');
+        await targets_are(page, ['Skiing*', 'Mushrooms of Europe*', 'Spoon carving', 'Shoemaking', 'Recipes']);
+
+        await page.open_again();
+        await page.wait_for(pin('Recipes') + ' !== null');
+        await page.press(pin('Recipes'));
+        await operation_wait('POST /pin/');
+        await page.press(pin('Skiing'));
+        await page.wait_for(
+            `localStorage.pinned_lili_ids_account === '${JSON.stringify(ids_of(['Mushrooms of Europe', 'Recipes']))}'`
+        );
+        // The website takes one off. The save view must not wait for a visit of "Your lists".
+        popup.api.pinned_ids = ids_of(['Recipes']);
+        await page.open_again('/');
+        await targets_are(page, ['Recipes*', 'Spoon carving', 'Mushrooms of Europe', 'Shoemaking', 'Skiing']);
+    }));
+
+// To save the website is more important than the sequence of the lists.
+test('the save view shows the lists if the pins do not load', () =>
+    run({ account: ['Skiing'] }, async (page) => {
+        await pins_are(page, ['Skiing']);
+        popup.api.failures.add('GET /pin/');
+        await page.open_again('/');
+        await targets_are(page, ['Skiing*', 'Spoon carving', 'Mushrooms of Europe', 'Shoemaking', 'Recipes']);
+        assert.equal(await page.evaluate(`document.querySelectorAll('[role="alert"]:not(:empty)').length`), 0);
     }));
 
 // The start page of the website shows such a pin too.

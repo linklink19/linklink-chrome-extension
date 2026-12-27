@@ -53,7 +53,7 @@ export async function popup_start() {
                     localStorage.setItem(key, JSON.stringify(value));
             }`;
             const page = await browser.page_open({ script_first: `${CHROME_FAKE}\n${storage_set}` });
-            const open_again = () => page.goto(`http://127.0.0.1:${port}/lists`);
+            const open_again = (path = '/lists') => page.goto(`http://127.0.0.1:${port}${path}`);
             await open_again();
             return { ...page, open_again };
         },

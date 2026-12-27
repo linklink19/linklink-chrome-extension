@@ -159,6 +159,7 @@
     {@const is_enter = index === index_enter}
     {@const is_target =
         target_busy !== null && ('lili_id' in target_busy ? target_busy.lili_id === option.id : option.id === null)}
+    {@const is_pinned = option.id !== null && lists.pinned_ids.includes(option.id)}
     {@const count =
         option.links_count === null ? '' : option.links_count === 1 ? '1 link' : `${option.links_count} links`}
     {@const button = {
@@ -199,9 +200,9 @@
                 ]}
                 aria-label={option.id === null
                     ? `Add to the new list ${option.name}`
-                    : `${list_added ? 'Move' : 'Add'} to ${option.name}${count && `, ${count}`}`}
+                    : `${list_added ? 'Move' : 'Add'} to ${option.name}${is_pinned ? ', pinned' : ''}${count && `, ${count}`}`}
             >
-                {@render name(option.id === null ? 'fa-plus' : 'fa-list')}
+                {@render name(option.id === null ? 'fa-plus' : is_pinned ? 'fa-thumbtack' : 'fa-list')}
                 {#if option.id === null}
                     <span class="shrink-0 text-sm text-base-content/70">New list</span>
                 {/if}
