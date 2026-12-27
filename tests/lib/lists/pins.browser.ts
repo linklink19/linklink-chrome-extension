@@ -1,7 +1,7 @@
 // Tests the pins of the popup in Chrome against a fake API.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { popup_start } from '../save/popup.ts';
+import { menu_button, menu_press, popup_start, rows_rest } from '../save/popup.ts';
 
 const LISTS = ['Spoon carving', 'Mushrooms of Europe', 'Shoemaking', 'Skiing', 'Recipes'];
 const WAIT_MS_MAX = 10_000;
@@ -26,19 +26,6 @@ const rows_are = (page: ListsPage, names: string[]) =>
     page.wait_for(`JSON.stringify(${ROWS_SHOWN}) === '${JSON.stringify(names)}'`);
 /** The pinned lists that the popup shows, from the top. */
 const PINS_SHOWN = `${ROWS_SHOWN}.filter((name) => name.endsWith('*')).map((name) => name.slice(0, -1))`;
-const menu_button = (name: string) => `document.querySelector('button[aria-label="Actions for ${name}"]')`;
-const menu_item = (label: string) =>
-    `[...document.querySelectorAll('[role=menuitem]')].find(({ innerText }) => innerText.trim() === '${label}')`;
-const rows_rest = (page: ListsPage) =>
-    page.wait_for(`!document.getAnimations().some(({ effect }) => effect.target.matches('li'))`);
-
-async function menu_press(page: ListsPage, name: string, label: string) {
-    await page.wait_for(`${menu_button(name)} !== null`);
-    await rows_rest(page);
-    await page.press(menu_button(name));
-    await page.wait_for(`${menu_item(label)}?.checkVisibility({ visibilityProperty: true })`);
-    await page.press(menu_item(label));
-}
 const pin = (page: ListsPage, name: string) => menu_press(page, name, 'Pin to the top');
 const unpin = (page: ListsPage, name: string) => menu_press(page, name, 'Unpin');
 const pins_are = (page: ListsPage, names: string[]) =>

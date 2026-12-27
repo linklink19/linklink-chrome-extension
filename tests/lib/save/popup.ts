@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'vite';
-import { browser_open } from '../../browser.ts';
+import { browser_open, type BrowserPage } from '../../browser.ts';
 import { ApiFake, type Scenario } from './api_fake.ts';
 
 export const PAGE = { url: 'https://spoons.example/', title: 'Spoon workshop' };
@@ -27,6 +27,34 @@ const CHROME_FAKE = `{
         storage: { local: area(), session: area() }
     });
 }`;
+
+/** JavaScript that gives an element of the popup. */
+export const find = (selector: string, text: string) =>
+    `[...document.querySelectorAll('${selector}')].find((element) => element.innerText.includes('${text}'))`;
+export const row = (name: string) => find('ul[aria-label="Lists"] > li', name);
+export const undo = find('button', 'Undo');
+export const message = `${undo}.closest('.group')`;
+export const message_is = (page: BrowserPage, text: string) =>
+    page.wait_for(`${message}.innerText.includes('${text}')`);
+export const message_is_gone = (page: BrowserPage) => page.wait_for(`!${undo}`);
+export const menu_button = (name: string) => `document.querySelector('button[aria-label="Actions for ${name}"]')`;
+/** An item can have a hint in its second line. */
+export const menu_item = (label: string) =>
+    `[...document.querySelectorAll('[role=menuitem]')].find(({ innerText }) => innerText.trim().split('\\n')[0] === '${label}')`;
+export const rows_rest = (page: BrowserPage) =>
+    page.wait_for(`!document.getAnimations().some(({ effect }) => effect.target.matches('li'))`);
+
+export async function menu_open(page: BrowserPage, name: string) {
+    await page.wait_for(`${menu_button(name)} !== null`);
+    await rows_rest(page);
+    await page.press(menu_button(name));
+    await page.wait_for(`document.querySelector('[role=menuitem]')?.checkVisibility({ visibilityProperty: true })`);
+}
+
+export async function menu_press(page: BrowserPage, name: string, label: string) {
+    await menu_open(page, name);
+    await page.press(menu_item(label));
+}
 
 export async function popup_start() {
     const api = new ApiFake();

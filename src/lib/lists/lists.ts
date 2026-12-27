@@ -3,20 +3,20 @@ import { api_request } from '$lib/api_request';
 import type { Page } from '$lib/save/page';
 import { zero_uuid } from '$lib/uuid';
 
-/** The API sets the real ids. */
-const link_of_page = (page: Page, index: number): Link => ({
+/** The API sets the real ids. A link is a page too, and it keeps its description. */
+const link_of_page = (page: Page | Link, index: number): Link => ({
     id: zero_uuid,
     lili_id: zero_uuid,
     order_in_list: index,
     url: page.url,
     name: page.name ?? '',
-    description: ''
+    description: 'description' in page ? page.description : ''
 });
 
 export const pages_add = (lili_id: string, pages: Page[]): Promise<Link[]> =>
     api_request(() => LinkService.linkPost({ liliId: lili_id, requestBody: pages.map(link_of_page) }));
 
-export const list_make = (name: string, pages: Page[]): Promise<LiliOutput> =>
+export const list_make = (name: string, pages: (Page | Link)[]): Promise<LiliOutput> =>
     api_request(() =>
         LiliService.liliPost({
             requestBody: {

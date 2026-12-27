@@ -18,6 +18,8 @@
     let trigger: HTMLButtonElement;
     let menu: HTMLUListElement;
     let is_open = $state(false);
+    /** The items at the opening. They do not change after that, so that no click hits a different one. */
+    let groups_open = $state.raw<MenuGroup[]>([]);
     let position = $state('');
 
     const buttons = () => [...menu.querySelectorAll<HTMLButtonElement>('[role=menuitem]')];
@@ -35,6 +37,7 @@
 
     async function ontoggle(event: ToggleEvent) {
         is_open = event.newState === 'open';
+        groups_open = groups;
         position = '';
         if (!is_open) return;
         await tick();
@@ -104,7 +107,7 @@
 >
     <!-- Only while it is open, because each row of a long view can have a menu. -->
     {#if is_open}
-        {#each groups as group, index (index)}
+        {#each groups_open as group, index (index)}
             {#if index > 0}
                 <li role="separator" class="my-2 border-t"></li>
             {/if}

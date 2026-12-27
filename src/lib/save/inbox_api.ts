@@ -18,9 +18,13 @@ export const inbox_get = () => api_request(() => InboxService.inboxGet({}));
 export const inbox_link_save = ({ url, name }: Page) =>
     api_request(() => InboxService.inboxLinksPost({ requestBody: { url, name } }));
 
-/** Adds a link that was saved before, with its name and description. */
-export const inbox_link_restore = (inbox_id: string, link: Link) =>
-    api_request(() => LinkService.linkPost({ liliId: inbox_id, requestBody: [{ ...link, lili_id: inbox_id }] }));
+/** Adds a copy of a link, with its name and description. */
+export const link_copy = (list_id: string, link: Link) =>
+    api_request(() => LinkService.linkPost({ liliId: list_id, requestBody: [{ ...link, lili_id: list_id }] }));
+
+/** A part of the own lists with their links, without the inbox. */
+export const lists_get = (offset: number, limit: number) =>
+    api_request(() => LiliService.liliGet({ includePrivate: true, includeNonUserPublic: false, offset, limit }));
 
 export const list_get = (id: string) => api_request(() => LiliService.liliIdGet({ id }));
 

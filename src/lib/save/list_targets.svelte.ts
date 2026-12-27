@@ -21,7 +21,15 @@ const option_of_list = ({ id, name, n_links, permissions }: LiliOutput): ListOpt
 export class ListTargets {
     /** The own lists, last edited first, then the pinned ones of other users. Null until the API answers. */
     #options = $state.raw<ListOption[] | null>(null);
+    /** The pinned lists of other users, with their links. */
+    #lists_foreign: LiliOutput[] = [];
     error = $state('');
+    /** Runs after the lists show. If it fails, the user can try it again in the same way as the lists. */
+    #onload?: (lists_foreign: LiliOutput[]) => Promise<void>;
+
+    constructor(onload?: (lists_foreign: LiliOutput[]) => Promise<void>) {
+        this.#onload = onload;
+    }
 
     /** The pinned lists come first. Null until the API answers. */
     all = $derived.by(() => {
@@ -35,11 +43,14 @@ export class ListTargets {
     async load() {
         this.error = '';
         try {
-            // Together, because pins that come later would move the rows.
-            const [targets, pinned] = await Promise.all([inbox_targets_get(), pinned_lists_get()]);
-            const ids = targets.map(({ id }) => id);
-            const lists_foreign = pinned.filter(({ id }) => !ids.includes(id));
-            this.#options = [...targets.map(option_of_target), ...lists_foreign.map(option_of_list)];
+            if (this.#options === null) {
+                // Together, because pins that come later would move the rows.
+                const [targets, pinned] = await Promise.all([inbox_targets_get(), pinned_lists_get()]);
+                const ids = targets.map(({ id }) => id);
+                this.#lists_foreign = pinned.filter(({ id }) => !ids.includes(id));
+                this.#options = [...targets.map(option_of_target), ...this.#lists_foreign.map(option_of_list)];
+            }
+            await this.#onload?.(this.#lists_foreign);
         } catch (reason) {
             this.error = error_text(reason);
         }

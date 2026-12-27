@@ -16,6 +16,8 @@ export interface Scenario {
     lists: string[];
     /** The addresses in the inbox. */
     inbox: string[];
+    /** The lists that have this address already, for example the page of the popup. */
+    earlier?: { url: string; lists: string[] };
     /** The name of the list that LinkLink suggests for each new link. */
     suggestion?: string;
 }
@@ -83,13 +85,13 @@ export class ApiFake {
             }
             let body = '';
             for await (const chunk of request) body += chunk;
-            const path = new URL(request.url!, 'http://localhost').pathname;
+            const { pathname: path, searchParams } = new URL(request.url!, 'http://localhost');
             const operation = `${request.method} ${path}`;
             this.operations.push(operation);
             await this.#waits.get(operation);
             const answer = this.failures.has(operation)
                 ? undefined
-                : this.#answer(operation, body === '' ? null : JSON.parse(body));
+                : this.#answer(operation, body === '' ? null : JSON.parse(body), searchParams);
             response.setHeader('Content-Type', 'application/json');
             if (answer instanceof Refusal) {
                 response.writeHead(answer.status).end(JSON.stringify({ detail: answer.detail }));
@@ -110,7 +112,7 @@ export class ApiFake {
         this.#server.closeAllConnections();
     }
 
-    scenario_set({ lists, inbox, suggestion }: Scenario) {
+    scenario_set({ lists, inbox, suggestion, earlier }: Scenario) {
         this.failures.clear();
         this.#waits.clear();
         this.operations = [];
@@ -125,6 +127,8 @@ export class ApiFake {
                 Array.from({ length: (index % 4) + 1 }, (_, number) => `https://example.com/${number}`)
             )
         );
+        for (const list of this.lists.filter(({ name }) => earlier?.lists.includes(name)))
+            list.links.unshift({ ...link_new(list.id, earlier!.url), description: `From ${list.name}` });
         this.suggestion = suggestion;
     }
 
@@ -161,7 +165,7 @@ export class ApiFake {
 
     /** Undefined is an error of the server. */
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- The bodies come from the client of the extension.
-    #answer(operation: string, body: any): unknown {
+    #answer(operation: string, body: any, query: URLSearchParams): unknown {
         if (!this.is_logged_in) return new Refusal(401, 'Could not validate credentials');
         if (operation === 'GET /auth/check_auth') return ACCOUNT;
         if (operation === 'GET /inbox') return this.output(this.inbox);
@@ -178,6 +182,25 @@ export class ApiFake {
             const list = this.lists.find(({ name }) => name === this.suggestion);
             const suggestion = list && !known ? { lili_id: list.id, list_name: list.name } : null;
             return { link, link_is_new: !known, list: this.#target(this.inbox), suggestion };
+        }
+        if (operation === 'GET /lili/') {
+            const offset = Number(query.get('offset'));
+            return this.lists
+                .filter(({ name }) => name !== this.list_foreign)
+                .slice(offset, offset + Number(query.get('limit')))
+                .map(this.output);
+        }
+        if (operation === 'POST /lili/') {
+            const list = list_new(body.name);
+            list.links = body.links.map((link: Link) => ({ ...link, id: randomUUID(), lili_id: list.id }));
+            this.lists.unshift(list);
+            return this.output(list);
+        }
+        if (operation === 'POST /link/') {
+            const list = this.#all.find(({ id }) => id === query.get('lili_id'));
+            const links = body.map((link: Link) => ({ ...link, id: randomUUID(), lili_id: list?.id }));
+            list?.links.unshift(...links);
+            return list && links;
         }
         if (operation === 'POST /link/move') {
             const links = this.#links_take(body.link_ids);

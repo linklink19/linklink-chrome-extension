@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import type { BrowserPage } from '../../browser.ts';
 import type { Scenario } from './api_fake.ts';
-import { PAGE, popup_start } from './popup.ts';
+import { find, message, message_is, message_is_gone, PAGE, popup_start, row, undo } from './popup.ts';
 
 const LISTS = ['Spoon carving', 'Mushrooms of Europe', 'Shoemaking', 'Skiing', 'Recipes', 'Tech blogs', 'Films'];
 const TIME_MS = 7000;
@@ -20,18 +20,11 @@ async function run(scenario: Partial<Scenario>, body: (page: BrowserPage) => Pro
     await page.close();
 }
 
-const find = (selector: string, text: string) =>
-    `[...document.querySelectorAll('${selector}')].find((element) => element.innerText.includes('${text}'))`;
-const row = (name: string) => find('ul[aria-label="Lists"] > li', name);
 const row_name = (name: string) => `${row(name)}.querySelector('span')`;
-const undo = find('button', 'Undo');
-const message = `${undo}.closest('.group')`;
 const bar = `${message}.querySelector('.time-bar')`;
 const inbox_button = `document.querySelector('button[aria-label$=" inbox"]')`;
 const field = `document.querySelector('input')`;
 
-const message_is = (page: BrowserPage, text: string) => page.wait_for(`${message}.innerText.includes('${text}')`);
-const message_is_gone = (page: BrowserPage) => page.wait_for(`!${undo}`);
 /** Moves the time of the message, so that no test waits for it. */
 const time_set = (page: BrowserPage, ms: number) =>
     page.evaluate(`void (${bar}.getAnimations()[0].currentTime = ${ms})`);

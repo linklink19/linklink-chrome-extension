@@ -13,22 +13,30 @@
     import ErrorText from '$lib/dialog/ErrorText.svelte';
     import { pin_set, pinned_ids } from '$lib/lists/pins.svelte';
     import Menu from '$lib/menu/Menu.svelte';
-    import type { MenuGroup } from '$lib/menu/menu';
+    import type { MenuGroup, MenuItem } from '$lib/menu/menu';
     import type { MoveTarget } from './inbox_api';
     import { lists_match, name_is_same } from './list_match';
     import type { ListTargets } from './list_targets.svelte';
 
     interface Props {
         lists: ListTargets;
-        /** False if there is no link to add. Then a click on a row opens the list. */
+        /** False if there is no link to add. Then a click on a row opens the list, or makes an empty one. */
         can_add?: boolean;
         /** The request that runs. No other row reacts until it ends. */
         target_busy: MoveTarget | null;
         is_busy: boolean;
         onselect: (target: MoveTarget) => void;
-        /** The list where the link is. */
-        list_added?: ListTarget | null;
-        onremove?: () => void;
+        /** A click takes the link out of the place where it is now. */
+        is_move?: boolean;
+        /** The lists where the link is. */
+        lists_added?: ListTarget[];
+        onremove?: (list_id: string) => void;
+        /** Adds the link and leaves it in the other places too. */
+        oncopy?: (target: MoveTarget) => void;
+        /** What stays as it is after `oncopy`. Null if the link is in no place, so that a copy is the same as a click. */
+        copy_hint?: string | null;
+        /** Makes a list without a link. */
+        onlistmake?: (name: string) => void;
         /** Why a pin did not work. Empty when a new try starts. */
         onpinerror: (text: string) => void;
         /** Lies over the end of the rows. They can scroll out from below it. */
@@ -41,8 +49,12 @@
         target_busy,
         is_busy,
         onselect,
-        list_added = null,
+        is_move = false,
+        lists_added = [],
         onremove,
+        oncopy,
+        copy_hint = null,
+        onlistmake,
         onpinerror,
         message
     }: Props = $props();
@@ -57,7 +69,11 @@
 
     const OPTIONS_MAX = 500;
     const MOVE_MS = 250;
+    /** A click that was on its way when a row changed removes nothing. */
+    const REMOVE_GUARD_MS = 500;
     const is_addable = (option: Option) => can_add && option.can_edit;
+    const is_added = (list_id: string | null) => lists_added.some(({ id }) => id === list_id);
+    const target_of = ({ id, name }: Option): MoveTarget => (id === null ? { list_name: name } : { lili_id: id });
     const option_key = ({ id }: Option) => id ?? 'new';
     const id = $props.id();
 
@@ -67,8 +83,14 @@
     let input: HTMLInputElement;
     /** The row that the user pins. It moves over the others. */
     let id_moving = $state<string | null>(null);
-    /** A pin or a new list moves the rows so that the eye can follow. A filter shows its result at once. */
-    let is_move_shown = false;
+    /**
+     * A pin or a new list moves the rows so that the eye can follow. This is the query at that time. A filter shows its
+     * result at once, and the rows can change before `oninput` runs.
+     */
+    let query_of_move: string | null = null;
+    /** The request that runs comes from the menu, so the row must not say "Move". */
+    let is_copy = $state(false);
+    let remove_from_ms = 0;
 
     const name_new = $derived(query.trim());
     const matches = $derived.by(() => {
@@ -79,14 +101,16 @@
             can_edit
         }));
         // The link can be in a list before the lists are loaded.
-        const is_added_missing = list_added !== null && !known.some(({ id }) => id === list_added.id);
-        if (is_added_missing)
-            known.unshift({ id: list_added!.id, name: list_added!.name, links_count: null, can_edit: true });
+        const missing = lists_added.filter(({ id }) => !known.some((option) => option.id === id));
+        known.unshift(...missing.map(({ id, name }) => ({ id, name, links_count: null, can_edit: true })));
         return name_new === '' ? known : lists_match(known, query);
     });
     // Also with matches, because the user can want "Rust" next to "Rust tools".
     const can_make_new = $derived(
-        can_add && lists.all !== null && name_new !== '' && !lists.all.some(({ name }) => name_is_same(name, name_new))
+        (can_add || onlistmake !== undefined) &&
+            lists.all !== null &&
+            name_new !== '' &&
+            !lists.all.some(({ name }) => name_is_same(name, name_new))
     );
     const options = $derived<Option[]>([
         ...(can_make_new ? [{ id: null, name: name_new, links_count: null, can_edit: true }] : []),
@@ -107,13 +131,17 @@
     const enter_text = $derived.by(() => {
         if (index_enter < 0) return '';
         const { id, name } = options[index_enter];
+        if (id === null) return can_add ? `Enter makes the list ${name}` : `Enter makes the empty list ${name}`;
         if (!is_addable(options[index_enter])) return `Enter opens ${name}`;
-        if (id === null) return `Enter makes the list ${name}`;
-        return id === list_added?.id ? `Enter removes the link from ${name}` : `Enter adds the link to ${name}`;
+        return is_added(id) ? `Enter removes the link from ${name}` : `Enter adds the link to ${name}`;
     });
 
     onMount(() => {
         lists.load();
+    });
+
+    $effect.pre(() => {
+        if (lists_added.length > 0) remove_from_ms = performance.now() + REMOVE_GUARD_MS;
     });
 
     export const focus = () => input.focus();
@@ -123,10 +151,20 @@
     function select(option: Option) {
         const { id, name } = option;
         if (is_busy) return;
-        is_move_shown = true;
-        if (id !== null && !is_addable(option)) list_open(id);
-        else if (id !== null && id === list_added?.id) onremove?.();
-        else onselect(id === null ? { list_name: name } : { lili_id: id });
+        query_of_move = query;
+        is_copy = false;
+        if (id === null && !can_add) onlistmake?.(name);
+        else if (id !== null && !is_addable(option)) list_open(id);
+        else if (id !== null && is_added(id)) {
+            if (performance.now() > remove_from_ms) onremove?.(id);
+        } else onselect(target_of(option));
+    }
+
+    function copy(option: Option) {
+        if (is_busy) return;
+        query_of_move = query;
+        is_copy = true;
+        oncopy?.(target_of(option));
     }
 
     async function pin_toggle(list_id: string, is_pinned: boolean) {
@@ -137,7 +175,7 @@
             if (document.activeElement === document.body) button?.focus({ preventScroll: true });
         }
         onpinerror('');
-        is_move_shown = true;
+        query_of_move = query;
         id_moving = list_id;
         const request = pin_set(list_id, !is_pinned);
         focus_keep();
@@ -145,40 +183,52 @@
             await request;
         } catch (reason) {
             // The row goes back.
-            is_move_shown = true;
+            query_of_move = query;
             id_moving = list_id;
             onpinerror(error_text(reason));
             await focus_keep();
         }
     }
 
-    const groups_of = (list_id: string, is_pinned: boolean): MenuGroup[] => [
-        {
-            items: [
-                { label: 'Open list', icon: 'fa-solid fa-folder-open', onselect: () => list_open(list_id) },
-                {
-                    label: is_pinned ? 'Unpin' : 'Pin to the top',
-                    icon: 'fa-solid fa-thumbtack',
-                    onselect: () => pin_toggle(list_id, is_pinned)
-                },
-                {
-                    label: 'Open on website',
-                    icon: 'fa-solid fa-arrow-up-right-from-square',
-                    onselect: () => chrome.tabs.create({ url: `${WEBSITE_URL}/lili/${list_id}` })
-                }
-            ]
+    function groups_of(option: Option, is_pinned: boolean): MenuGroup[] {
+        const { id: list_id, name } = option;
+        const items_copy: MenuItem[] =
+            copy_hint !== null && is_addable(option) && !is_added(list_id)
+                ? [{ label: 'Add here too', icon: 'fa-solid fa-plus', hint: copy_hint, onselect: () => copy(option) }]
+                : [];
+        if (list_id === null) {
+            const onselect = () => !is_busy && onlistmake?.(name);
+            return [{ items: [...items_copy, { label: 'Make an empty list', icon: 'fa-solid fa-list', onselect }] }];
         }
-    ];
+        return [
+            {
+                items: [
+                    ...items_copy,
+                    { label: 'Open list', icon: 'fa-solid fa-folder-open', onselect: () => list_open(list_id) },
+                    {
+                        label: is_pinned ? 'Unpin' : 'Pin to the top',
+                        icon: 'fa-solid fa-thumbtack',
+                        onselect: () => pin_toggle(list_id, is_pinned)
+                    },
+                    {
+                        label: 'Open on website',
+                        icon: 'fa-solid fa-arrow-up-right-from-square',
+                        onselect: () => chrome.tabs.create({ url: `${WEBSITE_URL}/lili/${list_id}` })
+                    }
+                ]
+            }
+        ];
+    }
 
     /** People with less motion see the new sequence at once. */
     function move_ms(): number {
         const is_motion_reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-        return is_move_shown && !is_motion_reduced ? MOVE_MS : 0;
+        return query_of_move === query && !is_motion_reduced ? MOVE_MS : 0;
     }
 
     function query_changed() {
         key_tab = null;
-        is_move_shown = false;
+        query_of_move = null;
     }
 
     /** Above the first row is the field. */
@@ -218,14 +268,21 @@
 </script>
 
 {#snippet row(option: Option, index: number)}
-    {@const is_added = option.id !== null && option.id === list_added?.id}
+    {@const has_link = is_added(option.id)}
     {@const is_enter = index === index_enter}
     {@const is_pinned = option.id !== null && pinned_ids().includes(option.id)}
     {@const is_target =
         target_busy !== null && ('lili_id' in target_busy ? target_busy.lili_id === option.id : option.id === null)}
     {@const count =
         option.links_count === null ? '' : option.links_count === 1 ? '1 link' : `${option.links_count} links`}
-    {@const action = option.id === null ? 'New list' : !is_addable(option) ? 'Open' : list_added ? 'Move' : 'Add'}
+    {@const action =
+        option.id === null
+            ? 'New list'
+            : !is_addable(option)
+              ? 'Open'
+              : is_move && !(is_target && is_copy)
+                ? 'Move'
+                : 'Add'}
     {@const tabindex = index === index_tab ? 0 : -1}
     {@const button = {
         id: `${id}-${index}`,
@@ -239,7 +296,7 @@
         <i class={['fa-solid w-5 shrink-0 text-center', icon]} aria-hidden="true"></i>
         <span class="min-w-0 grow truncate" title={option.name}>{option.name}</span>
     {/snippet}
-    {#if is_added}
+    {#if has_link && is_addable(option)}
         <!-- Only the button takes the link out again. A click on the name can be a mistake. -->
         {@render name('fa-circle-check text-success')}
         <span class="shrink-0 text-sm">Added</span>
@@ -257,10 +314,20 @@
             {...button}
             class="group -ml-2 flex min-h-12 min-w-0 grow items-center gap-3 rounded-box pl-2 text-left"
             aria-label={option.id === null
-                ? `Add to the new list ${option.name}`
-                : `${action}${action === 'Open' ? '' : ' to'} ${option.name}${is_pinned ? ', pinned' : ''}${count && `, ${count}`}`}
+                ? can_add
+                    ? `Add to the new list ${option.name}`
+                    : `Make the empty list ${option.name}`
+                : `${action}${action === 'Open' ? '' : ' to'} ${option.name}${is_pinned ? ', pinned' : ''}${has_link ? ', has the link' : ''}${count && `, ${count}`}`}
         >
-            {@render name(option.id === null ? 'fa-plus' : is_pinned ? 'fa-thumbtack' : 'fa-list')}
+            {@render name(
+                has_link
+                    ? 'fa-circle-check text-success'
+                    : option.id === null
+                      ? 'fa-plus'
+                      : is_pinned
+                        ? 'fa-thumbtack'
+                        : 'fa-list'
+            )}
             <!-- The action takes the place of the number, so that nothing moves. A touch screen has no hover. -->
             <span class="relative h-8 w-28 shrink-0 text-sm">
                 <span
@@ -284,12 +351,12 @@
             </span>
         </button>
     {/if}
-    {#if option.id === null}
+    {#if option.id === null && !onlistmake}
         <span class="w-8 shrink-0"></span>
     {:else}
         <Menu
             label="Actions for {option.name}"
-            groups={groups_of(option.id, is_pinned)}
+            groups={groups_of(option, is_pinned)}
             class="btn-ghost size-8 min-h-0 shrink-0 rounded-selector px-0 py-0 text-base-content/70 hover:text-base-content"
             {tabindex}
         />
@@ -312,7 +379,7 @@
             type="text"
             autocomplete="off"
             spellcheck="false"
-            placeholder={can_add ? 'Find a list, or type a new name' : 'Find a list'}
+            placeholder="Find a list, or type a new name"
             aria-label={can_add ? 'Add to a list' : 'Find a list'}
         />
     </div>
@@ -350,9 +417,7 @@
                 </div>
             {:else if lists.all.length === 0 && options.length === 0}
                 <p class="px-2 py-2 text-sm text-base-content/70">
-                    You have no lists yet. {can_add
-                        ? 'Type a name to make the first one.'
-                        : 'Open a website to save it in a new one.'}
+                    You have no lists yet. Type a name to make the first one.
                 </p>
             {/if}
             {#if lists.all?.length && options.length === 0}
