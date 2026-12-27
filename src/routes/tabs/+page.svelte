@@ -56,7 +56,14 @@
         </div>
     {:else}
         <div class="flex min-h-0 grow flex-col gap-2">
-            <ListPicker bind:this={picker} {lists} {target_busy} is_busy={target_busy !== null} onselect={save} />
+            <ListPicker
+                bind:this={picker}
+                {lists}
+                {target_busy}
+                is_busy={target_busy !== null}
+                onselect={save}
+                onpinerror={(text) => (error = text)}
+            />
             <ErrorText text={error} />
         </div>
     {/if}

@@ -3,8 +3,6 @@
     import { onMount, tick, untrack } from 'svelte';
     import { type LiliOutput, type Link, type LinksMoved, type ListTarget, type Suggestion } from '$lib/api/openapi';
     import { error_text } from '$lib/api_request';
-    import { WEBSITE_URL } from '$lib/constants';
-    import { stored_links_move } from '$lib/lists/stored_lists';
     import { inbox_store } from '$lib/stores.svelte';
     import {
         inbox_get,
@@ -24,6 +22,8 @@
     import { saves_failed_remove } from './saves_failed';
     import SaveMessage from './SaveMessage.svelte';
     import SavesFailedRow from './SavesFailedRow.svelte';
+    import { stored_inbox_change } from './stored_inbox';
+    import SuggestionRow from './SuggestionRow.svelte';
 
     interface Props {
         page_current: Page;
@@ -71,7 +71,6 @@
     /** The user did something here, so an answer about the time before is too old. */
     let has_changed = false;
     let status = $state('');
-    let list_id_first = $state<string | null>(null);
     let target_busy = $state.raw<MoveTarget | 'inbox' | 'undo' | null>(null);
     let added = $state.raw<Added | null>(null);
     /** Why the last action failed. */
@@ -85,6 +84,7 @@
     );
     let inbox_button = $state<InboxButton>();
     let picker = $state<ListPicker>();
+    let suggestion_row = $state<SuggestionRow>();
 
     const is_in_inbox = $derived(place?.list.is_inbox === true);
 
@@ -106,22 +106,27 @@
     function saved_show(saved: PageSaved) {
         place = place_after_save(saved);
         if (saved.list.is_inbox) suggestion = saved.suggestion;
-        list_id_first = saved.list.is_inbox ? (saved.suggestion?.lili_id ?? null) : saved.list.id;
     }
 
     untrack(() => background_save && saved_show(background_save));
+
+    /** Goes to the suggestion if there is one, so that Enter accepts it. */
+    function focus_lists() {
+        if (!suggestion_row?.focus()) picker?.focus();
+    }
 
     /** Moves the focus only if the user is not at a different place already. */
     async function focus_next() {
         const is_free =
             inbox_button?.has_focus() || [document.body, null].includes(document.activeElement as HTMLElement);
         await tick();
-        if (is_free || document.activeElement === document.body) picker?.focus();
+        if (is_free || document.activeElement === document.body) focus_lists();
     }
 
     onMount(async () => {
         if (place) focus_next();
-        else inbox_button?.focus_quietly();
+        else if (can_be_saved) inbox_button?.focus_quietly();
+        else picker?.focus();
         try {
             const { id, name, links } = await inbox_load();
             const link = links.find(({ url }) => url === page.url);
@@ -135,6 +140,12 @@
             console.warn(reason);
         }
     });
+
+    function target_is_busy(target: MoveTarget): boolean {
+        if (target_busy === null || typeof target_busy === 'string') return false;
+        if ('lili_id' in target) return 'lili_id' in target_busy && target_busy.lili_id === target.lili_id;
+        return 'list_name' in target_busy && target_busy.list_name === target.list_name;
+    }
 
     async function attempt(target: MoveTarget | 'inbox' | 'undo', action: () => Promise<void>) {
         if (target_busy) return;
@@ -158,19 +169,19 @@
     async function page_add(): Promise<PageSaved> {
         if (removed === null) {
             const saved = await page_save(page);
-            stored_links_move([saved.link], saved.list.id);
+            stored_inbox_change([saved.link], saved.list.id);
             return saved;
         }
         const { id, name } = await inbox_load();
         const [link] = await inbox_link_restore(id, removed.link);
-        stored_links_move([link], id);
+        stored_inbox_change([link], id);
         const list = { id, name, is_inbox: true };
         return { page, link, link_is_new: true, list, suggestion: removed.suggestion };
     }
 
     async function page_move(link_id: string, target: MoveTarget): Promise<LinksMoved> {
         const moved = await links_move([link_id], target);
-        stored_links_move(moved.links, moved.list.id);
+        stored_inbox_change(moved.links, moved.list.id);
         return moved;
     }
 
@@ -184,7 +195,7 @@
         ];
         if (links.length > 0) {
             await links_delete(links.map(({ id }) => id));
-            stored_links_move(links, null);
+            stored_inbox_change(links, null);
             // One is enough: a second copy in the inbox has no use.
             removed = { link: links[0], suggestion };
         }
@@ -300,11 +311,18 @@
     /** The buttons of a suggestion go away after a click, so the focus needs a new place. */
     async function focus_after_row() {
         await tick();
-        if (document.activeElement === document.body) picker?.focus();
+        if (document.activeElement === document.body) focus_lists();
+    }
+
+    function pin_error_show(text: string) {
+        // The message has one place. "Undo" does not belong to a pin.
+        if (text) added = null;
+        error = text;
     }
 
     /** "No" to a list that LinkLink selected: the page stays in the inbox, or goes there. */
     function suggestion_refuse() {
+        if (target_busy) return;
         if (place?.is_automatic) {
             inbox_add();
             return;
@@ -334,58 +352,74 @@
         {place ? `The link is in ${place.list.is_inbox ? 'your inbox' : place.list.name}` : status}
     </p>
 
-    <div class="flex min-h-0 grow flex-col pt-3">
-        {#if can_be_saved}
-            <ListPicker
-                bind:this={picker}
-                {lists}
-                target_busy={target_busy === 'inbox' || target_busy === 'undo' ? null : target_busy}
-                is_busy={target_busy !== null}
-                list_added={place && !is_in_inbox ? place.list : null}
-                {list_id_first}
-                {suggestion}
-                onselect={list_add}
-                is_added_automatic={place?.is_automatic}
-                onremove={place_remove}
+    <!-- Always here, because a suggestion comes after the save and must not move the lists. -->
+    <div class="flex h-15 shrink-0 flex-col justify-center">
+        {#if suggestion}
+            {@const { lili_id, list_name } = suggestion}
+            {@const target = lili_id === null ? { list_name } : { lili_id }}
+            <SuggestionRow
+                bind:this={suggestion_row}
+                {list_name}
+                list_is_new={lili_id === null}
+                onselect={() => list_add(target)}
+                is_busy={target_is_busy(target)}
                 onrefuse={suggestion_refuse}
-            >
-                {#snippet message()}
-                    {#if added || error}
-                        <!-- A new action starts the time again. -->
-                        {#key added}
-                            <SaveMessage
-                                text={added?.text}
-                                {error}
-                                is_busy={target_busy === 'undo'}
-                                onundo={added ? undo : undefined}
-                                onend={() => (added = null)}
-                            />
-                        {/key}
-                    {/if}
-                {/snippet}
-            </ListPicker>
-        {:else if page.url !== ''}
-            <p class="leading-relaxed text-base-content/70">
-                This tab belongs to your browser or your computer, so a link to it is not useful. Open a website, then
-                save it here.
+            />
+        {:else if place?.is_automatic}
+            <SuggestionRow
+                list_name={place.list.name}
+                is_automatic
+                onselect={place_remove}
+                is_busy={target_is_busy({ lili_id: place.list.id })}
+                onrefuse={suggestion_refuse}
+            />
+        {:else if !can_be_saved && page.url !== ''}
+            <p class="text-sm text-base-content/70">
+                This tab belongs to your browser or your computer, so a link to it is not useful.
             </p>
         {/if}
     </div>
 
-    <div class="flex shrink-0 flex-col border-t pt-2">
-        {#if pages_failed_others.length > 0}
-            <SavesFailedRow pages={pages_failed_others} ondone={focus_after_row} />
-        {/if}
-        {#if pages_of_window.length > 1}
-            <a class="row-action" href="/tabs">
-                <i class="fa-solid fa-layer-group w-5 text-center" aria-hidden="true"></i>
-                Save all {pages_of_window.length} tabs…
-            </a>
-        {/if}
-        <a class="row-action" href="{WEBSITE_URL}/inbox" target="_blank">
-            <i class="fa-solid fa-inbox w-5 text-center" aria-hidden="true"></i>
-            <span class="grow">Open your inbox</span>
-            <i class="fa-solid fa-arrow-up-right-from-square text-base-content/70" aria-hidden="true"></i>
-        </a>
+    <div class="flex min-h-0 grow flex-col pt-2">
+        <ListPicker
+            bind:this={picker}
+            {lists}
+            can_add={can_be_saved}
+            target_busy={target_busy === 'inbox' || target_busy === 'undo' ? null : target_busy}
+            is_busy={target_busy !== null}
+            list_added={place && !is_in_inbox ? place.list : null}
+            onselect={list_add}
+            onremove={place_remove}
+            onpinerror={pin_error_show}
+        >
+            {#snippet message()}
+                {#if added || error}
+                    <!-- A new action starts the time again. -->
+                    {#key added}
+                        <SaveMessage
+                            text={added?.text}
+                            {error}
+                            is_busy={target_busy === 'undo'}
+                            onundo={added ? undo : undefined}
+                            onend={() => (added = null)}
+                        />
+                    {/key}
+                {/if}
+            {/snippet}
+        </ListPicker>
     </div>
+
+    {#if pages_failed_others.length > 0 || pages_of_window.length > 1}
+        <div class="flex shrink-0 flex-col border-t pt-2">
+            {#if pages_failed_others.length > 0}
+                <SavesFailedRow pages={pages_failed_others} ondone={focus_after_row} />
+            {/if}
+            {#if pages_of_window.length > 1}
+                <a class="row-action" href="/tabs">
+                    <i class="fa-solid fa-layer-group w-5 text-center" aria-hidden="true"></i>
+                    Save all {pages_of_window.length} tabs…
+                </a>
+            {/if}
+        </div>
+    {/if}
 </div>

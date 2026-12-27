@@ -62,7 +62,7 @@ export class ApiFake {
     lists: List[] = [];
     suggestion?: string;
     is_logged_in = true;
-    /** The name of a list of someone else. The API gives it only as a pin. */
+    /** The name of a list of someone else that the user can only read. The API gives it only as a pin. */
     list_foreign: string | null = null;
     /** The pinned lists of the account. Null: an API without pins. */
     pinned_ids: string[] | null = [];
@@ -151,7 +151,8 @@ export class ApiFake {
     output = (list: List) => ({
         ...list,
         n_links: list.links.length,
-        permissions: ['owner', 'admin', 'edit_permissions', 'edit', 'view'],
+        permissions:
+            list.name === this.list_foreign ? ['view'] : ['owner', 'admin', 'edit_permissions', 'edit', 'view'],
         public_access: false,
         ...(this.pinned_ids && { pinned: this.pinned_ids.includes(list.id) })
     });
@@ -164,11 +165,11 @@ export class ApiFake {
         if (!this.is_logged_in) return new Refusal(401, 'Could not validate credentials');
         if (operation === 'GET /auth/check_auth') return ACCOUNT;
         if (operation === 'GET /inbox') return this.output(this.inbox);
-        if (operation === 'GET /lili/')
-            return this.lists.filter(({ name }) => name !== this.list_foreign).map(this.output);
         if (path_is_pin(operation)) return this.#answer_pin(operation, body);
         if (operation === 'GET /inbox/targets')
-            return this.lists.map(({ id, name, links }) => ({ id, name, n_links: links.length }));
+            return this.lists
+                .filter(({ name }) => name !== this.list_foreign)
+                .map(({ id, name, links }) => ({ id, name, n_links: links.length }));
 
         if (operation === 'POST /inbox/links') {
             const known = this.inbox.links.find(({ url }) => url === body.url);
@@ -192,7 +193,7 @@ export class ApiFake {
         const id = /^\w+ \/lili\/([0-9a-f-]{36})$/.exec(operation)?.[1];
         const list = this.#all.find((list) => list.id === id);
         if (operation.startsWith('DELETE ')) this.lists = this.lists.filter((other) => other !== list);
-        return list;
+        return list && this.output(list);
     }
 
     #answer_pin(operation: string, body: { lili_ids: string[] } | null): unknown {

@@ -58,7 +58,9 @@ test('a double click adds the link one time', () =>
 // A row shows its number and "Add" only when the user is there, and nothing moves for them.
 test('hover and focus show the details of a row', () =>
     run({}, async (page) => {
-        const details = `${row('Shoemaking')}.querySelector('button > span:last-child')`;
+        const [count, details] = [1, 2].map(
+            (index) => `${row('Shoemaking')}.querySelector('button > span:last-child > span:nth-child(${index})')`
+        );
         const is_shown = () => page.evaluate(`${details}.checkVisibility({ visibilityProperty: true })`);
         const place = () => page.evaluate(`JSON.stringify(${row_name('Shoemaking')}.getBoundingClientRect())`);
         const place_before = await place();
@@ -66,11 +68,14 @@ test('hover and focus show the details of a row', () =>
 
         await page.hover(row_name('Shoemaking'));
         assert.equal(await is_shown(), true);
-        assert.match(await page.evaluate(`${details}.innerText`), /3 links\s*Add/);
+        assert.equal(await page.evaluate(`${details}.innerText`), 'Add');
+        assert.equal(await page.evaluate(`getComputedStyle(${count}).visibility`), 'hidden');
         assert.equal(await place(), place_before);
 
         await page.pointer_move(5, 5);
         assert.equal(await is_shown(), false);
+        assert.equal(await page.evaluate(`${count}.innerText`), '3 links');
+        assert.equal(await page.evaluate(`getComputedStyle(${count}).visibility`), 'visible');
         await page.evaluate(`${field}.focus()`);
         for (let index = 0; index < 3; index++) await page.key('ArrowDown');
         assert.equal(await is_shown(), true);
@@ -91,8 +96,8 @@ test('the keyboard adds the link and reaches Undo', () =>
         await message_is(page, 'Added to Mushrooms of Europe');
         await page.wait_for(`document.activeElement === ${field}`);
 
-        await page.key('Tab');
-        await page.key('Tab');
+        // The row, its menu, then the message.
+        for (let index = 0; index < 3; index++) await page.key('Tab');
         assert.equal(await page.evaluate(`document.activeElement === ${undo}`), true);
         await page.key('Enter');
         await message_is_gone(page);
@@ -268,11 +273,11 @@ test('a user who prefers less motion', () =>
         { is_motion_reduced: true }
     ));
 
-// The message lies over the rows. The last row can scroll out from below it, and the link to the inbox stays free.
+// The message lies over the rows. The last row can scroll out from below it, and the header stays free.
 test('the message moves nothing and covers no control completely', () =>
     run({}, async (page) => {
         const last = row(LISTS.at(-1)!);
-        const link = `document.querySelector('a[href$="/inbox"]')`;
+        const link = `document.querySelector('a[aria-label^="Inbox"]')`;
         const places_read = () =>
             page.evaluate(`JSON.stringify([...document.querySelectorAll('main li, main a, main input, main h1 + div')]
                 .map((element) => element.getBoundingClientRect()))`);
@@ -286,3 +291,59 @@ test('the message moves nothing and covers no control completely', () =>
         await page.press(last);
         await message_is(page, `Moved to ${LISTS.at(-1)}`);
     }));
+
+/** The place of the field and of each row. */
+const PLACES = `JSON.stringify([...document.querySelectorAll('main input, ul[aria-label="Lists"] > li')]
+    .map((element) => [element.innerText?.split('\\n')[0], element.getBoundingClientRect().y]))`;
+
+// The suggestion comes after the save, when the pointer can be on a row already.
+for (const answer of ['OK', 'No']) {
+    test(`a suggestion moves nothing, and ${answer} works`, () =>
+        run({ suggestion: 'Skiing' }, async (page) => {
+            const places_before = await page.evaluate(PLACES);
+            await page.press(inbox_button);
+            await page.wait_for(`${find('main', 'Suggested')} !== undefined`);
+            await message_is(page, 'Saved to your inbox');
+            assert.equal(await page.evaluate(PLACES), places_before);
+
+            await page.press(
+                `[...document.querySelectorAll('button')].find(({ innerText }) => innerText.trim() === '${answer}')`
+            );
+            await page.wait_for(`${find('main', 'Suggested')} === undefined`);
+            if (answer === 'OK') await message_is(page, 'Added to Skiing');
+            assert.equal(await page.evaluate(PLACES), places_before);
+            assert.deepEqual(places(), [answer === 'OK' ? 'Skiing' : 'Inbox']);
+        }));
+}
+
+// The number belongs to the inbox, so it follows each change here.
+test('the header shows the number of links in the inbox', () =>
+    run({ inbox: ['https://example.com/a'] }, async (page) => {
+        const number_is = (number: number) =>
+            page.wait_for(
+                `document.querySelector('a[aria-label^="Inbox"]').innerText.replace(/\\s+/g, ' ').trim() === 'Inbox ${number}'`
+            );
+        await number_is(1);
+        await page.press(inbox_button);
+        await number_is(2);
+        await page.press(row('Shoemaking'));
+        await number_is(1);
+        await message_is(page, 'Added to Shoemaking');
+        await page.press(undo);
+        await number_is(2);
+        await page.press(`document.querySelector('a[aria-label^="Inbox"]')`);
+        await page.wait_for(`document.querySelector('h1').innerText === 'Inbox'`);
+        assert.equal(await page.evaluate(`document.querySelectorAll('main a[target="_blank"]').length`), 2);
+    }));
+
+// The old view with the lists is gone, so the lists must also open from a tab without a website.
+test('a tab that cannot be saved still shows the lists', async () => {
+    popup.api.scenario_set({ lists: LISTS, inbox: [] });
+    const page = await popup.open_stored({}, { url: 'chrome://settings', title: 'Settings' });
+    await page.wait_for(`Boolean(${row('Skiing')})`);
+    assert.equal(await page.evaluate(`${inbox_button}`), null);
+    await page.press(row_name('Skiing'));
+    await page.wait_for(`document.querySelector('h1').innerText === 'Skiing'`);
+    assert.deepEqual(page.errors, []);
+    await page.close();
+});

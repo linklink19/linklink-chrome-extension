@@ -13,14 +13,15 @@
     import Menu from '$lib/menu/Menu.svelte';
     import type { MenuGroup } from '$lib/menu/menu';
     import { type Page, page_can_be_saved } from '$lib/save/page';
-    import { inbox_store, lili_id_open, user_lilis } from '$lib/stores.svelte';
+    import { stored_inbox_change } from '$lib/save/stored_inbox';
+    import { inbox_store, lili_id_open } from '$lib/stores.svelte';
     import type { PageProps } from './$types';
 
     let { data }: PageProps = $props();
 
-    // Starts with the stored list. `onMount` gets the current one.
+    // The inbox is stored, so it shows at once. `onMount` gets the current state.
     let list = $state<LiliOutput | undefined>(
-        untrack(() => [inbox_store.value, ...user_lilis.value].find((list) => list?.id === data.lili_id) ?? undefined)
+        untrack(() => (inbox_store.value?.id === data.lili_id ? inbox_store.value : undefined))
     );
     let error = $state('');
     let is_adding = $state(false);
@@ -45,7 +46,9 @@
         lili_id_open.value = data.lili_id;
         attempt(async () => {
             try {
-                list = await api_request(() => LiliService.liliIdGet({ id: data.lili_id }));
+                const list_now = await api_request(() => LiliService.liliIdGet({ id: data.lili_id }));
+                list = list_now;
+                if (is_inbox) inbox_store.value = list_now;
             } catch (reason) {
                 const is_gone = reason instanceof ApiError && [403, 404].includes(reason.status);
                 if (is_gone) lili_id_open.value = null;
@@ -60,7 +63,9 @@
         if (is_adding) return;
         is_adding = true;
         await attempt(async () => {
-            list.links = [...(await pages_add(list.id, pages)), ...list.links];
+            const links = await pages_add(list.id, pages);
+            list.links = [...links, ...list.links];
+            stored_inbox_change(links, list.id);
         });
         is_adding = false;
     }
@@ -79,8 +84,7 @@
 
     async function list_delete(list: LiliOutput) {
         await api_request(() => LiliService.liliIdDelete({ id: list.id }));
-        user_lilis.value = user_lilis.value.filter(({ id }) => id !== list.id);
-        await goto('/lists');
+        await goto('/');
     }
 
     function groups_of(list: LiliOutput): MenuGroup[] {
@@ -177,7 +181,10 @@
                         {link}
                         {can_edit}
                         onsave={(changed) => (shown.links[index] = changed)}
-                        ondelete={() => (shown.links = shown.links.filter(({ id }) => id !== link.id))}
+                        ondelete={() => {
+                            stored_inbox_change([$state.snapshot(link)], null);
+                            shown.links = shown.links.filter(({ id }) => id !== link.id);
+                        }}
                     />
                 {/if}
             {:else}
@@ -189,5 +196,9 @@
     {:else if error}
         <h1 class="text-xl font-bold">List</h1>
         <ErrorText text={error} />
+    {:else}
+        <div class="appear-late flex h-full items-center justify-center">
+            <span class="loading loading-lg loading-spinner" role="status" aria-label="Loading the list"></span>
+        </div>
     {/if}
 </div>

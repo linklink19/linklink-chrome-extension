@@ -10,14 +10,15 @@
     import LoginView from '$lib/account/LoginView.svelte';
     import Logo3 from '$lib/components/logo/logo3.svelte';
     import { WEBSITE_NAME, WEBSITE_URL } from '$lib/constants';
-    import { account_info_store, lili_id_open } from '$lib/stores.svelte';
+    import { account_info_store, inbox_store, lili_id_open } from '$lib/stores.svelte';
     import type { LayoutProps } from './$types';
 
     let { data, children }: LayoutProps = $props();
 
     const account = $derived(account_info_store.value);
     const path = $derived(page.url.pathname.replace(/\/$|\/index\.html$/, ''));
-    const path_back = $derived(path === '/lists/new' ? '/lists' : '/');
+    const inbox = $derived(inbox_store.value);
+    const is_inbox_open = $derived(path === '/lili' && page.url.searchParams.get('id') === inbox?.id);
     /** Then the save view shows, also if the list does not load. */
     const REOPEN_MS_MAX = 1000;
     let is_reopening = $state(untrack(() => data.lili_id_reopen !== null));
@@ -50,9 +51,9 @@
                 <Logo3 />
             </a>
         {:else}
-            <a class="flex h-10 items-center gap-2 rounded-field px-4 hover:bg-neutral" href={path_back}>
+            <a class="flex h-10 items-center gap-2 rounded-field px-4 hover:bg-neutral" href="/">
                 <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
-                {path_back === '/' ? 'Save website' : 'Your lists'}
+                Save website
             </a>
         {/if}
         {#if account}
@@ -60,13 +61,17 @@
                 <a
                     class={[
                         'flex h-10 items-center gap-2 rounded-field px-3 hover:bg-neutral',
-                        path === '/lists' && 'bg-neutral'
+                        is_inbox_open && 'bg-neutral',
+                        // At the first opening, the API must give the inbox first.
+                        inbox === null && 'invisible'
                     ]}
-                    href="/lists"
-                    aria-current={path === '/lists' ? 'page' : undefined}
+                    href="/lili?id={inbox?.id}"
+                    aria-current={is_inbox_open ? 'page' : undefined}
+                    aria-label="Inbox, {inbox?.n_links === 1 ? '1 link' : `${inbox?.n_links} links`}"
                 >
-                    <i class="fa-solid fa-list" aria-hidden="true"></i>
-                    Lists
+                    <i class="fa-solid fa-inbox" aria-hidden="true"></i>
+                    Inbox
+                    <span class="text-sm text-base-content/70">{inbox?.n_links}</span>
                 </a>
                 <a
                     class={[

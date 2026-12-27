@@ -8,9 +8,10 @@
         label: string;
         groups: MenuGroup[];
         class?: ClassValue;
+        tabindex?: number;
     }
 
-    let { label, groups, class: class_extra }: Props = $props();
+    let { label, groups, class: class_extra, tabindex }: Props = $props();
 
     const GAP_PX = 4;
     const menu_id = $props.id();
@@ -34,7 +35,9 @@
 
     async function ontoggle(event: ToggleEvent) {
         is_open = event.newState === 'open';
+        position = '';
         if (!is_open) return;
+        await tick();
         position_set();
         // The menu is invisible until it has its position, and the browser does not focus invisible elements.
         await tick();
@@ -69,6 +72,7 @@
 <button
     bind:this={trigger}
     type="button"
+    {tabindex}
     class={['btn btn-square', class_extra]}
     aria-label={label}
     title={label}
@@ -98,43 +102,48 @@
     {ontoggle}
     {onkeydown}
 >
-    {#each groups as group, index (index)}
-        {#if index > 0}
-            <li role="separator" class="my-2 border-t"></li>
-        {/if}
-        {#if group.title}
-            <li role="presentation" class="px-3 py-1 text-xs text-base-content/70">{group.title}</li>
-        {/if}
-        {#each group.items as item (item.label)}
-            <li role="none">
-                <button
-                    type="button"
-                    role="menuitem"
-                    tabindex="-1"
-                    aria-disabled={item.is_disabled}
-                    class={[
-                        'flex min-h-10 w-full items-center gap-3 rounded-field px-3 py-1 text-left text-sm outline-none hover:bg-base-300 focus:bg-base-300 pointer-coarse:min-h-11',
-                        item.is_disabled && 'cursor-not-allowed!'
-                    ]}
-                    onclick={() => select(item)}
-                >
-                    <i
+    <!-- Only while it is open, because each row of a long view can have a menu. -->
+    {#if is_open}
+        {#each groups as group, index (index)}
+            {#if index > 0}
+                <li role="separator" class="my-2 border-t"></li>
+            {/if}
+            {#if group.title}
+                <li role="presentation" class="px-3 py-1 text-xs text-base-content/70">{group.title}</li>
+            {/if}
+            <!-- The pointer moves the focus, so that only one item is marked. -->
+            {#each group.items as item (item.label)}
+                <li role="none">
+                    <button
+                        type="button"
+                        role="menuitem"
+                        tabindex="-1"
+                        aria-disabled={item.is_disabled}
                         class={[
-                            'w-5 text-center',
-                            item.icon,
-                            item.is_disabled && 'opacity-50',
-                            item.is_destructive && 'text-error'
+                            'flex min-h-10 w-full items-center gap-3 rounded-field px-3 py-1 text-left text-sm outline-none focus:bg-base-300 pointer-coarse:min-h-11',
+                            item.is_disabled && 'cursor-not-allowed!'
                         ]}
-                        aria-hidden="true"
-                    ></i>
-                    <span class="flex flex-col">
-                        <span class:opacity-50={item.is_disabled}>{item.label}</span>
-                        {#if item.hint}
-                            <span class="text-xs text-base-content/70">{item.hint}</span>
-                        {/if}
-                    </span>
-                </button>
-            </li>
+                        onclick={() => select(item)}
+                        onpointermove={({ currentTarget }) => currentTarget.focus({ preventScroll: true })}
+                    >
+                        <i
+                            class={[
+                                'w-5 text-center',
+                                item.icon,
+                                item.is_disabled && 'opacity-50',
+                                item.is_destructive && 'text-error'
+                            ]}
+                            aria-hidden="true"
+                        ></i>
+                        <span class="flex flex-col">
+                            <span class:opacity-50={item.is_disabled}>{item.label}</span>
+                            {#if item.hint}
+                                <span class="text-xs text-base-content/70">{item.hint}</span>
+                            {/if}
+                        </span>
+                    </button>
+                </li>
+            {/each}
         {/each}
-    {/each}
+    {/if}
 </ul>

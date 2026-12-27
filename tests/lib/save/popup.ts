@@ -1,5 +1,8 @@
 // The popup in a normal page: a local website, a fake API and a small copy of the `chrome` functions that it uses.
+import { mkdtemp, rm } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createServer } from 'vite';
 import { browser_open } from '../../browser.ts';
 import { ApiFake, type Scenario } from './api_fake.ts';
@@ -16,7 +19,10 @@ const CHROME_FAKE = `{
         };
     };
     Object.assign((window.chrome ??= {}), {
-        tabs: { query: async () => [{ active: true, ...${JSON.stringify(PAGE)} }] },
+        tabs: {
+            query: async () => [{ active: true, ...(window.tab_active ?? ${JSON.stringify(PAGE)}) }],
+            create: async ({ url }) => void (window.url_created = url)
+        },
         action: { setBadgeText: async () => {} },
         storage: { local: area(), session: area() }
     });
@@ -25,7 +31,10 @@ const CHROME_FAKE = `{
 export async function popup_start() {
     const api = new ApiFake();
     const api_url = await api.start();
+    // The test files run at the same time. With the same cache, one of them can remove the files of the other.
+    const cache = await mkdtemp(join(tmpdir(), 'linklink-extension-vite-'));
     const website = await createServer({
+        cacheDir: cache,
         server: { port: 0, host: '127.0.0.1', hmr: false },
         define: { __API_URL__: JSON.stringify(api_url) },
         logLevel: 'error'
@@ -44,22 +53,25 @@ export async function popup_start() {
             await page.wait_for(`document.querySelectorAll('ul[aria-label="Lists"] > li').length > 0`);
             return page;
         },
-        /** Opens "Your lists" as a new popup, with only these values in the storage of the browser. */
-        async lists_open(stored: Record<string, unknown>) {
+        /** Opens the popup with only these values in the storage of the browser. Without `tab`, the active tab is `PAGE`. */
+        async open_stored(stored: Record<string, unknown>, tab?: { url: string; title: string }) {
             const storage_set = `if (location.protocol === 'http:' && !sessionStorage.is_started) {
                 sessionStorage.is_started = 'true';
                 localStorage.clear();
                 for (const [key, value] of Object.entries(${JSON.stringify(stored)}))
                     localStorage.setItem(key, JSON.stringify(value));
             }`;
-            const page = await browser.page_open({ script_first: `${CHROME_FAKE}\n${storage_set}` });
-            const open_again = (path = '/lists') => page.goto(`http://127.0.0.1:${port}${path}`);
+            const page = await browser.page_open({
+                script_first: `window.tab_active = ${JSON.stringify(tab)};\n${CHROME_FAKE}\n${storage_set}`
+            });
+            const open_again = () => page.goto(`http://127.0.0.1:${port}/`);
             await open_again();
             return { ...page, open_again };
         },
         async stop() {
             await browser.close();
             await website.close();
+            await rm(cache, { recursive: true, force: true });
             api.stop();
         }
     };

@@ -35,13 +35,7 @@ export const account_info_store = new LocalStorageStore<AccountInfo | null>(
     null,
     (value) => is_object(value) && typeof value.name === 'string'
 );
-/** The lists of the user, and the pinned ones of other users. */
-export const user_lilis = new LocalStorageStore<LiliOutput[]>(
-    'user_lilis',
-    [],
-    (value) => Array.isArray(value) && value.every((list) => is_object(list) && Array.isArray(list.links))
-);
-/** The API does not give the inbox with the other lists. */
+/** For its number in the header, and so that it opens at once. */
 export const inbox_store = new LocalStorageStore<LiliOutput | null>(
     'inbox',
     null,

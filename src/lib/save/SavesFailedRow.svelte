@@ -5,6 +5,7 @@
     import type { Page } from './page';
     import { page_save } from './page_save';
     import { saves_failed_remove } from './saves_failed';
+    import { stored_inbox_change } from './stored_inbox';
 
     interface Props {
         pages: Page[];
@@ -29,7 +30,10 @@
         step = 'saving';
         error = '';
         try {
-            for (const page of pages) await page_save(page);
+            for (const page of pages) {
+                const { link, list } = await page_save(page);
+                stored_inbox_change([link], list.id);
+            }
             step = 'saved';
             ondone();
         } catch (reason) {
