@@ -6,12 +6,15 @@
     let { url }: { url: string | null } = $props();
 
     const ICON_LINKLINK = '/favicon.svg';
+    /** Google, where the API gets the icons, still has the old logo. */
+    const HOST_LINKLINK = /(^|\.)linklink\.ink$/;
 
     // The API gets only the host name, not the full address.
     const src = $derived.by(() => {
         const guard_no_site = url === null || !page_can_be_saved({ url, name: null }) || !URL.canParse(url);
         if (guard_no_site) return ICON_LINKLINK;
-        return `${API_URL}/favicon/${new URL(url).hostname}.png`;
+        const { hostname } = new URL(url);
+        return HOST_LINKLINK.test(hostname) ? ICON_LINKLINK : `${API_URL}/favicon/${hostname}.png`;
     });
 
     // The API has no icon for some hosts, for example IP addresses and `localhost`. A new `src` gets a new try.
