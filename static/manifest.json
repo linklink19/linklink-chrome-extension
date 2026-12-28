@@ -20,6 +20,9 @@
     "tabs",
     "contextMenus"
   ],
+  "optional_permissions": [
+    "bookmarks"
+  ],
   "externally_connectable": {
     "matches": [
       "https://linklink.ink/*",

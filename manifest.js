@@ -8,6 +8,8 @@ export function manifest_adapt(manifest) {
         manifest.action.default_title = 'LinkLink Dev';
         manifest.host_permissions = [`${site.api_url}/`];
     }
+    // Without messages from the website, the import there takes a file.
+    if (browser_name !== 'chrome') delete manifest.optional_permissions;
     if (browser_name === 'firefox') {
         // Firefox has no service workers for extensions. It runs the same file as a page that it can stop.
         manifest.background = { scripts: ['service-worker.js'] };

@@ -82,6 +82,7 @@ This needs the Apple Developer Program (99 USD for each year) and a review.
 | Background | Service worker | The same file as a background page | Service worker |
 | `host_permissions` | Only the host counts | Only the host counts | The path counts, so it ends in `/*` |
 | Website asks if the extension is installed | Yes | Not possible | Possible, but with a different id |
+| "Import bookmarks" | Gives them to the website after the click | Opens the import page, which takes a file | Opens the import page, which takes a file |
 | "Change…" for the shortcut | `chrome://extensions/shortcuts` | Page of Firefox for shortcuts | No button: Safari has no such page |
 | Popup opens by itself after a save | Since 127 | Since 149. Before that, the badge stays | Yes |
 | `action.getUserSettings` | Yes | Yes | Not there. The badge counts as visible |

@@ -4,6 +4,7 @@
     import Avatar from '$lib/account/Avatar.svelte';
     import { AccountSettings } from '$lib/api/openapi';
     import { error_text } from '$lib/api_request';
+    import { bookmarks_import } from '$lib/bookmarks';
     import { WEBSITE_URL } from '$lib/constants';
     import ErrorText from '$lib/dialog/ErrorText.svelte';
     import { account_settings_get, account_settings_save } from '$lib/save/inbox_api';
@@ -96,6 +97,10 @@
     </button>
 {/snippet}
 
+{#snippet bookmarks_control()}
+    <button type="button" class="btn-row bg-base-200 px-4" onclick={bookmarks_import}>Import bookmarks</button>
+{/snippet}
+
 <div class="flex h-full flex-col gap-4 px-6 pt-4">
     <h1 class="flex h-10 shrink-0 items-center text-xl font-bold">Settings</h1>
 
@@ -125,6 +130,7 @@
             'Saves the website to your inbox.',
             __BROWSER_NAME__ === 'safari' ? shortcut_value : shortcut_control
         )}
+        {@render setting('div', 'bookmarks', 'Browser bookmarks', 'Turns them into private lists.', bookmarks_control)}
         <ErrorText text={error} />
     </section>
 </div>

@@ -1,7 +1,10 @@
 // Tests the built extension with its real service worker: a popup that closes directly after a click.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
+import { once } from 'node:events';
 import { cp, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
@@ -15,15 +18,38 @@ const LISTS = ['Shoemaking', 'Skiing', 'Recipes'];
 const TABS_OTHERS = [{ url: 'https://example.com/a', title: 'A' }];
 /** Longer than a popup needs to close. */
 const ANSWER_LATE_MS = 300;
+interface Folder {
+    name: string;
+    is_root: boolean;
+    links: { name: string; url: string }[];
+    folders: Folder[];
+}
+
 const inbox_button = `document.querySelector('button[aria-label$=" inbox"]')`;
 
 const api = new ApiFake();
+/** Stands for the website: its import page asks the extension for the bookmarks two times and sends the answers here. */
+const IMPORT_PAGE = `<script type="module">
+    const ask = () => new Promise((resolve) =>
+        chrome.runtime.sendMessage(location.hash.replace('#extension=', ''), 'bookmarks_get', resolve));
+    const answers = [await ask(), await ask()];
+    await fetch('/answers', { method: 'POST', body: JSON.stringify(answers) });
+</script>`;
+let import_answers: unknown[] | null = null;
+const website = createServer(async (request, response) => {
+    if (request.url === '/answers') import_answers = JSON.parse(Buffer.concat(await request.toArray()).toString());
+    response.setHeader('Content-Type', 'text/html').end(request.url === '/import' ? IMPORT_PAGE : '');
+});
 let browser: Browser;
 let folder: string;
 let extension_id: string;
+let website_url: string;
 
 before(async () => {
     const api_url = await api.start();
+    website.listen(0, 'localhost');
+    await once(website, 'listening');
+    website_url = `http://localhost:${(website.address() as AddressInfo).port}`;
     // The build for the dev site, with the address of the fake API.
     await promisify(execFile)('pnpm', ['build:dev']);
     folder = await mkdtemp(join(tmpdir(), 'linklink-extension-build-'));
@@ -31,14 +57,26 @@ before(async () => {
     for (const path of await readdir(folder, { recursive: true })) {
         if (!/\.(js|json|html)$/.test(path)) continue;
         const text = await readFile(join(folder, path), 'utf8');
-        await writeFile(join(folder, path), text.replaceAll(site_dev.api_url, api_url));
+        await writeFile(
+            join(folder, path),
+            text.replaceAll(site_dev.api_url, api_url).replaceAll(site_dev.website_url, website_url)
+        );
     }
+    // Nobody can answer the question for the permission in a test, so the extension has it from the start.
+    const manifest = JSON.parse(await readFile(join(folder, 'manifest.json'), 'utf8'));
+    assert.deepEqual(manifest.optional_permissions, ['bookmarks']);
+    assert.ok(!manifest.permissions.includes('bookmarks'));
+    manifest.permissions.push(...manifest.optional_permissions);
+    delete manifest.optional_permissions;
+    await writeFile(join(folder, 'manifest.json'), JSON.stringify(manifest));
     browser = await browser_open({ has_extensions: true });
     extension_id = await browser.extension_load(folder);
 });
 after(async () => {
     await browser?.close();
     api.stop();
+    website.close();
+    website.closeAllConnections();
     if (folder) await rm(folder, { recursive: true, force: true });
 });
 
@@ -148,3 +186,43 @@ for (const is_automatic of [false, true]) {
         await page_next.close();
     });
 }
+
+test('the import page gets the bookmarks one time after the click, and never without it', async () => {
+    const page = await popup_open();
+    await page.evaluate(`(async () => {
+        const { id } = await chrome.bookmarks.create({ parentId: '1', title: 'Rezepte 日本' });
+        await chrome.bookmarks.create({ parentId: id, title: 'Soup', url: 'https://food.example/soup' });
+        await chrome.bookmarks.create({ parentId: '1', title: 'News', url: 'https://news.example/' });
+    })()`);
+    const extension_ask = async () => {
+        const website_page = await browser.page_open({ script_first: '' });
+        import_answers = null;
+        await website_page.goto(`${website_url}/import#extension=${extension_id}`);
+        await api.wait(() => import_answers !== null);
+        await website_page.close();
+        return import_answers;
+    };
+    assert.deepEqual(await extension_ask(), [null, null]);
+
+    import_answers = null;
+    await page.press(`document.querySelector('header a[href="/settings"]')`);
+    const button = `[...document.querySelectorAll('button')].find((b) => b.innerText === 'Import bookmarks')`;
+    await page.wait_for(`${button} !== undefined`);
+    await page.press(button);
+    await api.wait(() => import_answers !== null);
+    const [folder_root, second] = import_answers as unknown as [Folder, null];
+    assert.equal(second, null);
+    assert.equal(folder_root.is_root, true);
+    const [bar] = folder_root.folders;
+    assert.equal(bar.is_root, true);
+    assert.deepEqual(bar.links, [{ name: 'News', url: 'https://news.example/' }]);
+    assert.deepEqual(bar.folders, [
+        {
+            name: 'Rezepte 日本',
+            is_root: false,
+            links: [{ name: 'Soup', url: 'https://food.example/soup' }],
+            folders: []
+        }
+    ]);
+    await page.close();
+});

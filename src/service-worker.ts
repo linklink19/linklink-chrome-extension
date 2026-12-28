@@ -2,6 +2,7 @@
 import { api_configure } from '$lib/api_configure';
 import { task_run } from '$lib/background/task_run';
 import type { Task } from '$lib/background/task';
+import { bookmarks_take, permission_added } from '$lib/bookmarks';
 import {
     background_save_clear,
     background_save_set,
@@ -51,9 +52,20 @@ chrome.runtime.onMessage.addListener((task: Task, _sender, answer) => {
 });
 
 // The website asks if the extension is installed. Chrome lets only the sites in `externally_connectable` ask.
-chrome.runtime.onMessageExternal.addListener((_message, _sender, answer) => {
-    answer(true);
+chrome.runtime.onMessageExternal.addListener((message, sender, answer) => {
+    if (message !== 'bookmarks_get') {
+        answer(true);
+        return;
+    }
+    bookmarks_take(sender.origin).then(answer, (error) => {
+        console.warn(error);
+        answer(null);
+    });
+    // The answer comes later.
+    return true;
 });
+
+chrome.permissions.onAdded.addListener(permission_added);
 
 /** The badge shows the result. The popup opens only if the user must decide something or cannot see the badge. */
 async function save(page: Page) {
