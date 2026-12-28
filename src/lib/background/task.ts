@@ -15,8 +15,11 @@ export const id_is_new = (id: string) => id.startsWith(ID_NEW_START);
 /** Lists and links can have an id from `id_new`, if an earlier task makes them. */
 export type Task =
     | { kind: 'page_save'; page: Page; link_id: string }
-    /** `source` is a link with the text to copy. Without it, the links have their own text. */
-    | { kind: 'links_add'; list_id: string; links: Link[]; source?: LinkSource }
+    /**
+     * `source` is a link with the text to copy. Without it, the links have their own text. With `is_place_unknown`, the
+     * list can have the one link already, and then it gets no second one.
+     */
+    | { kind: 'links_add'; list_id: string; links: Link[]; source?: LinkSource; is_place_unknown?: boolean }
     | { kind: 'list_make'; list_id: string; name: string; links: Link[]; source?: LinkSource }
     /** With `list_name`, the move makes the list. */
     | { kind: 'links_move'; link_ids: string[]; list_id: string; list_name?: string }

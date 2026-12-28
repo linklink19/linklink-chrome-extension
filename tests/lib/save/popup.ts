@@ -100,7 +100,9 @@ export async function popup_start() {
         /** Opens the save view and waits for the lists. */
         async open(scenario: Scenario, { is_motion_reduced = false } = {}) {
             api.scenario_set(scenario);
-            const page = await browser.page_open({ script_first: CHROME_FAKE, is_motion_reduced });
+            // Without the lists of the scenario before.
+            const script_first = `${CHROME_FAKE}\nif (location.protocol === 'http:') localStorage.removeItem('lists');`;
+            const page = await browser.page_open({ script_first, is_motion_reduced });
             await page.goto(`http://127.0.0.1:${port}/`);
             await page.wait_for(`document.querySelectorAll('ul[aria-label="Lists"] > li').length > 0`);
             return page;

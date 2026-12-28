@@ -1,5 +1,6 @@
 import { browser } from '$app/environment';
 import type { AccountInfo, LiliOutput } from '$lib/api/openapi';
+import type { ListOption } from '$lib/save/list_targets.svelte';
 import { is_object, stored_parse } from '$lib/start/stored';
 
 /** Keeps the value as JSON in `localStorage`, also when a different page of the extension changes it. */
@@ -40,6 +41,14 @@ export const inbox_store = new LocalStorageStore<LiliOutput | null>(
     'inbox',
     null,
     (value) => is_object(value) && Array.isArray(value.links)
+);
+/** The lists of the last opening without their links, so that they show at once. */
+export const lists_store = new LocalStorageStore<ListOption[] | null>(
+    'lists',
+    null,
+    (value) =>
+        Array.isArray(value) &&
+        value.every((list) => is_object(list) && typeof list.id === 'string' && typeof list.name === 'string')
 );
 /** The list that is open. If the popup closes with it, the next popup opens it again. */
 export const lili_id_open = new LocalStorageStore<string | null>(

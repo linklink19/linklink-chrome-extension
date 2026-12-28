@@ -53,6 +53,8 @@ export class PageSaver {
     /** The link that the user removed here, with the name and the description of the user. */
     #link_removed: Link | null = null;
     #suggestion_removed: Suggestion | null = null;
+    /** False until the API said where the page is. The stored lists show before that. */
+    #are_places_known = false;
     /** Counts the saves to the inbox. A suggestion for an older one is not shown. */
     #saves_count = 0;
 
@@ -103,6 +105,7 @@ export class PageSaver {
             const inbox_id = inbox_store.value?.id ?? (await inbox)?.id;
             // The user did something in this time, so the answer is too old.
             if (version !== this.places.version) continue;
+            this.#are_places_known = true;
             this.places.set([
                 ...places_of(found, this.page, inbox_id),
                 ...lists.lists_foreign.flatMap((list) => place_foreign(list, this.page))
@@ -266,7 +269,7 @@ export class PageSaver {
             tasks: [
                 list_is_new
                     ? { kind: 'list_make', list_id: list.id, name: list.name, links, source }
-                    : { kind: 'links_add', list_id: list.id, links, source }
+                    : { kind: 'links_add', list_id: list.id, links, source, is_place_unknown: !this.#are_places_known }
             ],
             message: { kind: 'action', text: `Added to ${name_of(list)}`, undo: () => this.#add_undo(to) }
         });

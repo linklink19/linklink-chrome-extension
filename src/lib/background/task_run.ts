@@ -2,7 +2,7 @@
 import type { Link } from '$lib/api/openapi';
 import { error_text, RefusedError } from '$lib/api_request';
 import { list_make, pages_add } from '$lib/lists/lists';
-import { inbox_get, links_delete, links_move, list_delete, list_get } from '$lib/save/inbox_api';
+import { inbox_get, link_places_get, links_delete, links_move, list_delete, list_get } from '$lib/save/inbox_api';
 import { page_save } from '$lib/save/page_save';
 import { saves_failed_add, saves_failed_remove } from '$lib/save/saves_failed';
 import { id_is_new, INBOX_ID, type LinkSource, type Task, type TaskAnswer, type TaskDone } from './task';
@@ -11,7 +11,7 @@ const KEY = 'ids_real';
 const IDS_COUNT_MAX = 500;
 
 let task_last: Promise<unknown> = Promise.resolve();
-/** The links that a save found in the inbox. The undo of this save must not delete them. */
+/** The links that were there before a save or an add. The undo must not delete them. */
 const link_ids_known = new Set<string>();
 
 /** Waits for all earlier tasks, because a task can need the id of a link from the task before. */
@@ -38,6 +38,13 @@ async function task_do(task: Task): Promise<TaskDone> {
         }
         case 'links_add': {
             const list_id = await id_real(task.list_id);
+            if (task.is_place_unknown) {
+                const link_id = await link_id_find(list_id, task.links[0].url ?? '');
+                if (link_id !== null) {
+                    link_ids_known.add(link_id);
+                    return { ids: { [task.links[0].id]: link_id } };
+                }
+            }
             const links = await links_with_text(task.links, task.source);
             const links_made = await links_keep(links, () => pages_add(list_id, links));
             return { ids: ids_of(task.links, links_made) };
@@ -73,6 +80,17 @@ async function task_do(task: Task): Promise<TaskDone> {
             if ((await list_get(list_id)).links.length === 0) await list_delete(list_id);
             return { ids: {} };
         }
+    }
+}
+
+/** Null also without an answer, because a second link is better than a lost one. */
+async function link_id_find(list_id: string, url: string): Promise<string | null> {
+    try {
+        const places = await link_places_get(url);
+        return places.find(({ lili_id }) => lili_id === list_id)?.link_id ?? null;
+    } catch (reason) {
+        console.warn(reason);
+        return null;
     }
 }
 

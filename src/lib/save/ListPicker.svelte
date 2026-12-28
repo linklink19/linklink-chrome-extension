@@ -86,10 +86,10 @@
     /** The row that the user pins. It moves over the others. */
     let id_moving = $state<string | null>(null);
     /**
-     * A pin or a new list moves the rows so that the eye can follow. This is the query at that time. A filter shows its
-     * result at once, and the rows can change before `oninput` runs.
+     * A pin, a new list or the answer of the API moves the rows so that the eye can follow. This is the query at that
+     * time. A filter shows its result at once, and the rows can change before `oninput` runs.
      */
-    let query_of_move: string | null = null;
+    let query_of_move: string | null = '';
     /** The view set the focus in the field, and the user did nothing there. */
     let is_field_quiet = false;
     let remove_from_ms = 0;
@@ -412,7 +412,13 @@
                 {/each}
             </ul>
             {#if lists.error}
-                <div class="flex flex-col items-start gap-2 px-2 py-2">
+                <!-- Stays in view below the stored lists, also over the space for the message. -->
+                <div
+                    class={[
+                        'sticky z-1 flex flex-col items-start gap-2 bg-base-100 px-2 py-2',
+                        message ? '-bottom-18' : 'bottom-0'
+                    ]}
+                >
                     <ErrorText text={lists.error} />
                     <button type="button" class="btn-row bg-base-200 px-4" onclick={onload}>Load lists again</button>
                 </div>
