@@ -76,13 +76,21 @@
     />
 {/snippet}
 
+<!-- Safari has no page for the shortcuts that an extension can open. -->
+{#snippet shortcut_value()}
+    <kbd class={['kbd h-8 px-3 text-sm', shortcut === null && 'invisible']}>{shortcut ?? 'None'}</kbd>
+{/snippet}
+
 {#snippet shortcut_control()}
     <kbd class={['kbd h-8 px-3 text-sm', shortcut === null && 'invisible']}>{shortcut ?? 'None'}</kbd>
     <button
         type="button"
         class="btn-row bg-base-200 px-4"
         aria-label="Change the shortcut…"
-        onclick={() => chrome.tabs.create({ url: 'chrome://extensions/shortcuts' })}
+        onclick={() =>
+            __BROWSER_NAME__ === 'firefox'
+                ? chrome.commands.openShortcutSettings()
+                : chrome.tabs.create({ url: 'chrome://extensions/shortcuts' })}
     >
         Change…
     </button>
@@ -110,7 +118,13 @@
             'On: a new link goes to the list that fits, and you can take it back. Off: it goes to your inbox, with a suggestion.',
             save_mode_control
         )}
-        {@render setting('div', 'shortcut', 'Shortcut', 'Saves the website to your inbox.', shortcut_control)}
+        {@render setting(
+            'div',
+            'shortcut',
+            'Shortcut',
+            'Saves the website to your inbox.',
+            __BROWSER_NAME__ === 'safari' ? shortcut_value : shortcut_control
+        )}
         <ErrorText text={error} />
     </section>
 </div>

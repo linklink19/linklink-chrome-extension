@@ -1,0 +1,6 @@
+// The identifier of the iPhone app, so that both can be one entry in the App Store.
+APP_ID = ink.linklink.app
+// The build of the extension that goes into the app.
+EXTENSION_FOLDER = build-safari
+// Has the version of `static/manifest.json`. `just build-safari` writes it.
+#include? "Version.xcconfig"

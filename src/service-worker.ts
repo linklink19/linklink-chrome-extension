@@ -71,7 +71,9 @@ async function save(page: Page) {
         // The user opened the popup in the meantime, and it shows the result itself.
         if (!(await background_save_is_waiting())) return;
         await background_save_set(sorted);
-        const { isOnToolbar: is_badge_visible } = await chrome.action.getUserSettings();
+        // Safari does not have this function.
+        const { isOnToolbar: is_badge_visible } =
+            __BROWSER_NAME__ === 'safari' ? { isOnToolbar: true } : await chrome.action.getUserSettings();
         if ((sorted.list.is_inbox && sorted.suggestion) || !is_badge_visible) await popup_open();
         else setTimeout(background_save_clear, BADGE_SECONDS * 1000);
     } catch (error) {

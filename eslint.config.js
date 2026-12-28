@@ -8,7 +8,7 @@ import svelteConfig from './svelte.config.js';
 
 export default typescript.config(
     {
-        ignores: ['.claude/worktrees/', '.svelte-kit/', 'build/', 'build-dev/', 'node_modules/', 'src/lib/api/openapi/']
+        ignores: ['.claude/worktrees/', '.svelte-kit/', 'build/', 'build-*/', 'node_modules/', 'src/lib/api/openapi/']
     },
     js.configs.recommended,
     ...typescript.configs.recommended,
@@ -17,7 +17,11 @@ export default typescript.config(
     ...svelte.configs.prettier,
     // The extension has no base path, so `resolve()` around each link adds nothing.
     { rules: { 'svelte/no-navigation-without-resolve': 'off' } },
-    { languageOptions: { globals: { ...globals.browser, ...globals.node, ...globals.webextensions } } },
+    {
+        languageOptions: {
+            globals: { ...globals.browser, ...globals.node, ...globals.webextensions, __BROWSER_NAME__: 'readonly' }
+        }
+    },
     {
         files: ['**/*.svelte', '**/*.svelte.ts'],
         languageOptions: { parserOptions: { parser: typescript.parser, svelteConfig } }

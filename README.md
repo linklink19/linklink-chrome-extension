@@ -1,4 +1,4 @@
-# linklink.ink Chrome Extension
+# linklink.ink browser extension
 
 A browser extension for [linklink.ink](https://linklink.ink/). Save and share lists of links, linklink.
 
@@ -15,6 +15,8 @@ Run `just check` for the type check, lint, unit tests and browser tests. The bro
 | `just dev` | `build-dev` | dev.linklink.ink | LinkLink Dev (red icon) |
 
 `site.js` has the addresses. Only `build` is for the Chrome Web Store.
+
+[docs/browsers.md](docs/browsers.md) has the builds for Firefox and Safari, and how to publish for each browser.
 
 ## Install the dev version
 

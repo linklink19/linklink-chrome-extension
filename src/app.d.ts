@@ -9,5 +9,11 @@ declare namespace App {
 }
 
 // `vite.config.ts` replaces these in each build, also in the service worker.
+declare const __BROWSER_NAME__: 'chrome' | 'firefox' | 'safari';
 declare const __API_URL__: string;
 declare const __WEBSITE_URL__: string;
+
+declare namespace chrome.commands {
+    /** Only in Firefox. */
+    function openShortcutSettings(): Promise<void>;
+}

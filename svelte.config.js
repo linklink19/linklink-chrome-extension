@@ -1,32 +1,31 @@
 import { cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import adapter from 'sveltekit-adapter-chrome-extension';
-import { site, site_is_dev } from './site.js';
+import { manifest_adapt } from './manifest.js';
+import { browser_name, site_is_dev } from './site.js';
 
-const DEV_FOLDER = 'build-dev';
-const DEV_FOLDER_NEW = '.svelte-kit/build-dev';
+const manifest_version = JSON.parse(readFileSync('static/manifest.json', 'utf8')).version;
+const is_chrome_store = browser_name === 'chrome' && !site_is_dev;
+const FOLDER = ['build', browser_name !== 'chrome' && browser_name, site_is_dev && 'dev'].filter(Boolean).join('-');
+const FOLDER_NEW = `.svelte-kit/${FOLDER}`;
 
-/** The dev build has its own folder, name and icon, so that it can be installed next to the version from the store. */
-function adapter_dev() {
-    const extension = adapter({ pages: DEV_FOLDER_NEW });
+/** For all builds with their own manifest. The dev builds also have their own icon. */
+function adapter_own_manifest() {
+    const extension = adapter({ pages: FOLDER_NEW });
     return {
         ...extension,
         /** @param {import('@sveltejs/kit').Builder} builder */
         async adapt(builder) {
             await extension.adapt(builder);
-            cpSync('static-dev', DEV_FOLDER_NEW, { recursive: true });
-            const manifest_path = `${DEV_FOLDER_NEW}/manifest.json`;
-            const manifest = JSON.parse(readFileSync(manifest_path, 'utf8'));
-            manifest.name = 'LinkLink Dev';
-            manifest.action.default_title = 'LinkLink Dev';
-            manifest.host_permissions = [`${site.api_url}/`];
+            if (site_is_dev) cpSync('static-dev', FOLDER_NEW, { recursive: true });
+            const manifest_path = `${FOLDER_NEW}/manifest.json`;
+            const manifest = manifest_adapt(JSON.parse(readFileSync(manifest_path, 'utf8')));
             writeFileSync(manifest_path, JSON.stringify(manifest, null, 2));
 
             // Chrome opens no popup while its files are missing. So first the new files, then away with the old ones.
-            cpSync(DEV_FOLDER_NEW, DEV_FOLDER, { recursive: true });
-            for (const path of readdirSync(DEV_FOLDER, { recursive: true, encoding: 'utf8' })) {
-                if (!existsSync(`${DEV_FOLDER_NEW}/${path}`))
-                    rmSync(`${DEV_FOLDER}/${path}`, { recursive: true, force: true });
+            cpSync(FOLDER_NEW, FOLDER, { recursive: true });
+            for (const path of readdirSync(FOLDER, { recursive: true, encoding: 'utf8' })) {
+                if (!existsSync(`${FOLDER_NEW}/${path}`)) rmSync(`${FOLDER}/${path}`, { recursive: true, force: true });
             }
         }
     };
@@ -43,8 +42,10 @@ const config = {
         // adapter-auto only supports some environments, see https://kit.svelte.dev/docs/adapter-auto for a list.
         // If your environment is not supported or you settled on a specific environment, switch out the adapter.
         // See https://kit.svelte.dev/docs/adapters for more information about adapters.
-        adapter: site_is_dev ? adapter_dev() : adapter(),
+        adapter: is_chrome_store ? adapter() : adapter_own_manifest(),
         appDir: 'app',
+        // Mozilla builds the source again and compares the files, so the name must not be the time of the build.
+        ...(browser_name === 'firefox' && { version: { name: manifest_version } }),
         // Chrome starts the service worker itself, because the manifest names it.
         serviceWorker: { register: false }
     }

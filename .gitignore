@@ -1,7 +1,9 @@
 .DS_Store
 node_modules
 /build
-/build-dev
+/build-*
+/safari/Version.xcconfig
+xcuserdata
 /.svelte-kit
 /package
 .env
