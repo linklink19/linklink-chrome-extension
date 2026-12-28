@@ -6,17 +6,19 @@ import { account_has_pins, pinned_ids, pins_read } from '$lib/lists/pins.svelte'
 import { inbox_store, lists_store } from '$lib/stores.svelte';
 import { inbox_get, inbox_targets_get } from './inbox_api';
 
-export interface ListOption extends InboxTarget {
+export interface ListOption {
+    id: string;
+    name: string;
+    n_links: number;
     /** False for a pinned list of someone else that the user can only read. */
     can_edit: boolean;
 }
 
-const option_of_target = (target: InboxTarget): ListOption => ({ ...target, can_edit: true });
-const option_of_list = ({ id, name, n_links, color, permissions }: LiliOutput): ListOption => ({
+const option_of_target = ({ id, name, n_links }: InboxTarget): ListOption => ({ id, name, n_links, can_edit: true });
+const option_of_list = ({ id, name, n_links, permissions }: LiliOutput): ListOption => ({
     id,
     name,
     n_links,
-    color,
     can_edit: permissions.includes('edit')
 });
 
@@ -114,7 +116,7 @@ class ListTargets {
             ? this.#options.map((list) =>
                   id_real(list.id) === id_real(id) ? { ...list, n_links: list.n_links + change } : list
               )
-            : [{ id, name, n_links: change, color: null, can_edit: true }, ...this.#options];
+            : [{ id, name, n_links: change, can_edit: true }, ...this.#options];
     }
 
     remove(id: string) {

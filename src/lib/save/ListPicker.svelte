@@ -11,7 +11,7 @@
     import { id_is_new } from '$lib/background/task';
     import { WEBSITE_URL } from '$lib/constants';
     import ErrorText from '$lib/dialog/ErrorText.svelte';
-    import ListColor from '$lib/lists/ListColor.svelte';
+    import ListIcon from '$lib/lists/ListIcon.svelte';
     import { pin_set, pinned_ids } from '$lib/lists/pins.svelte';
     import Menu from '$lib/menu/Menu.svelte';
     import type { MenuGroup, MenuItem } from '$lib/menu/menu';
@@ -66,7 +66,6 @@
         name: string;
         links_count: number | null;
         can_edit: boolean;
-        color: string | null;
     }
 
     const OPTIONS_MAX = 500;
@@ -96,16 +95,15 @@
 
     const name_new = $derived(query.trim());
     const matches = $derived.by(() => {
-        const known: Option[] = (lists.all ?? []).map(({ id, name, n_links, can_edit, color }) => ({
+        const known: Option[] = (lists.all ?? []).map(({ id, name, n_links, can_edit }) => ({
             id,
             name,
             links_count: n_links,
-            can_edit,
-            color
+            can_edit
         }));
         // The link can be in a list before the lists are loaded.
         const missing = lists_added.filter(({ id }) => !known.some((option) => option.id === id));
-        known.unshift(...missing.map(({ id, name }) => ({ id, name, links_count: null, can_edit: true, color: null })));
+        known.unshift(...missing.map(({ id, name }) => ({ id, name, links_count: null, can_edit: true })));
         return name_new === '' ? known : lists_match(known, query);
     });
     // Also with matches, because the user can want "Rust" next to "Rust tools".
@@ -116,7 +114,7 @@
             !lists.all.some(({ name }) => name_is_same(name, name_new))
     );
     const options = $derived<Option[]>([
-        ...(can_make_new ? [{ id: null, name: name_new, links_count: null, can_edit: true, color: null }] : []),
+        ...(can_make_new ? [{ id: null, name: name_new, links_count: null, can_edit: true }] : []),
         ...matches.slice(0, OPTIONS_MAX)
     ]);
     const index_tab = $derived(
@@ -312,7 +310,6 @@
         <button
             type="button"
             class="relative z-1 -mx-1 flex size-7 shrink-0 items-center justify-center rounded-selector hover:bg-neutral"
-            style:color={option.color}
             {tabindex}
             aria-label="Pin {name}"
             aria-pressed={is_pinned}
@@ -321,7 +318,7 @@
         >
             {#if !is_pinned}
                 <span class="absolute group-hover/row:invisible group-has-focus-visible/row:invisible">
-                    <ListColor color={option.color} />
+                    <ListIcon />
                 </span>
             {/if}
             <i

@@ -1,7 +1,7 @@
 <!-- Finds a list by its name, and can also make a new one: the ARIA pattern "editable combobox with list autocomplete". -->
 <script lang="ts">
     import type { Suggestion } from '$lib/api/openapi';
-    import ListColor from '$lib/lists/ListColor.svelte';
+    import ListIcon from '$lib/lists/ListIcon.svelte';
     import { lists_match, name_is_same } from '$lib/save/list_match';
     import { lists } from '$lib/save/list_targets.svelte';
 
@@ -19,11 +19,10 @@
         const found = (name_new === '' ? targets : lists_match(targets, query)).map((target) => ({
             lili_id: target.id as string | null,
             list_name: target.name,
-            links_count: target.n_links,
-            color: target.color
+            links_count: target.n_links
         }));
         const has_new = name_new !== '' && !targets.some(({ name }) => name_is_same(name, name_new));
-        return has_new ? [...found, { lili_id: null, list_name: name_new, links_count: 0, color: null }] : found;
+        return has_new ? [...found, { lili_id: null, list_name: name_new, links_count: 0 }] : found;
     });
 
     export function open(title_new: string, callback: (target: Suggestion) => void) {
@@ -88,7 +87,7 @@
             />
         </label>
         <ul bind:this={list} id="{id}-list" role="listbox" aria-label="Lists" class="min-h-0 grow overflow-y-auto">
-            {#each options as { lili_id, list_name, links_count, color }, index (lili_id)}
+            {#each options as { lili_id, list_name, links_count }, index (lili_id)}
                 <!-- `mousedown` keeps the focus in the field. The keyboard works through the field. -->
                 <!-- svelte-ignore a11y_click_events_have_key_events -->
                 <li
@@ -103,10 +102,10 @@
                     onclick={() => select(index)}
                 >
                     {#if lili_id === null}
-                        <i class="fa-solid fa-plus w-4 text-center text-sm" aria-hidden="true"></i>
+                        <i class="fa-solid fa-plus w-5 text-center text-sm" aria-hidden="true"></i>
                         <span class="truncate">New list “{list_name}”</span>
                     {:else}
-                        <ListColor {color} />
+                        <ListIcon />
                         <span class="min-w-0 grow truncate">{list_name}</span>
                         <span class="text-sm text-base-content/70"
                             >{links_count}<span class="sr-only"> links</span></span

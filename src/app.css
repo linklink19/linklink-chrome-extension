@@ -130,12 +130,6 @@ body {
     @apply relative inline-flex h-8 shrink-0 cursor-pointer items-center justify-center rounded-selector text-sm hover:bg-neutral;
 }
 
-/* Browsers without `corner-shape` show round corners. */
-@utility squircle {
-    border-radius: 45%;
-    corner-shape: squircle;
-}
-
 /* A spinner that shows only when the wait is long enough to notice it. */
 @utility appear-late {
     animation: appear 0s linear 200ms both;

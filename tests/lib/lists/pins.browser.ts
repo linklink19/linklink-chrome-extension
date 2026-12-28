@@ -147,10 +147,6 @@ test('the pin of a row', () =>
     run({ account: ['Recipes'] }, async (page) => {
         const button = (name: string) => `document.querySelector('button[aria-label="Pin ${name}"]')`;
         await page.wait_for(`${button('Skiing')} !== null`);
-        const [color, color_list] = await page.evaluate<string[]>(
-            `[getComputedStyle(${button('Skiing')}).color, getComputedStyle(${button('Skiing')}.querySelector('.squircle')).backgroundColor]`
-        );
-        assert.equal(color, color_list);
         await page.press(button('Skiing'));
         await pins_are(page, ['Recipes', 'Skiing']);
         await operation_wait('POST /pin/');

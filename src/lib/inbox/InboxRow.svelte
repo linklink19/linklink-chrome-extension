@@ -2,9 +2,8 @@
 <script lang="ts">
     import { tick } from 'svelte';
     import type { Link } from '$lib/api/openapi';
-    import ListColor from '$lib/lists/ListColor.svelte';
+    import ListIcon from '$lib/lists/ListIcon.svelte';
     import LinkRow from '$lib/lists/LinkRow.svelte';
-    import { lists } from '$lib/save/list_targets.svelte';
     import type { InboxSorter } from './inbox_sorter.svelte';
 
     interface Props {
@@ -37,7 +36,6 @@
     const answer = $derived(sorter.answer(link));
     const suggestion = $derived(answer?.suggestion ?? null);
     const is_refused = $derived(sorter.refused.has(link.id));
-    const color = $derived(lists.all?.find(({ id }) => id === suggestion?.lili_id)?.color ?? null);
     const hint = $derived.by(() => {
         if (sorter.is_loading) return 'Looking for a list…';
         return answer ? 'No matching list found' : '';
@@ -77,7 +75,7 @@
                     title={suggestion.list_name}
                 >
                     <i class="fa-solid fa-arrow-right w-4 shrink-0 text-base-content/70" aria-hidden="true"></i>
-                    <span class="shrink-0"><ListColor {color} /></span>
+                    <ListIcon />
                     <span class="truncate">
                         {suggestion.lili_id === null ? `New list “${suggestion.list_name}”` : suggestion.list_name}
                     </span>
