@@ -96,14 +96,13 @@
                             onclick={({ detail }) => detail < 2 && sorter.refuse(link)}>No</button
                         >
                     {/if}
-                    <!-- "OK" breaks SV-5 of UISTYLE: the name of the list is next to it, as on the website. -->
                     {#if !is_refused}
                         <button
                             bind:this={button_first}
                             type="button"
                             class="btn-row w-14 bg-base-300"
-                            aria-label="OK, move to {suggestion.list_name}"
-                            onclick={accept}>OK</button
+                            aria-label="Move to {suggestion.list_name}"
+                            onclick={accept}>Move</button
                         >
                     {/if}
                 {:else}

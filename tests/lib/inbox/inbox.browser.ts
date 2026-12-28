@@ -36,7 +36,7 @@ const ROWS_PLACES = `JSON.stringify([...document.querySelectorAll('ul[aria-label
     .map((element) => [element.getBoundingClientRect().y, element.offsetHeight]))`;
 
 let suggestions_answer = () => {};
-test('the suggestion moves nothing, and OK moves the link with a slow server', () =>
+test('the suggestion moves nothing, and "Move" moves the link with a slow server', () =>
     run(
         { suggestion: 'Skiing' },
         async (page) => {
@@ -47,7 +47,7 @@ test('the suggestion moves nothing, and OK moves the link with a slow server', (
             assert.equal(await page.evaluate(ROWS_PLACES), places_before);
 
             const answer = popup.api.hold('POST /link/move');
-            await page.press(button(0, 'OK'));
+            await page.press(button(0, 'Move'));
             await row_has(page, 0, 'moved to Skiing');
             await inbox_count_is(page, 2);
             assert.equal(await page.evaluate(ROWS_PLACES), places_before);
@@ -60,10 +60,10 @@ test('undo brings the link back, also before the answer', () =>
     run({ suggestion: 'Skiing' }, async (page) => {
         await row_has(page, 0, 'Skiing');
         const answer = popup.api.hold('POST /link/move');
-        await page.press(button(0, 'OK'));
+        await page.press(button(0, 'Move'));
         await row_has(page, 0, 'moved to Skiing');
         await page.press(button(0, 'Undo'));
-        await page.wait_for(`${button(0, 'OK')} !== undefined`);
+        await page.wait_for(`${button(0, 'Move')} !== undefined`);
         await inbox_count_is(page, 3);
         answer();
         await popup.api.wait(
@@ -76,10 +76,10 @@ test('No refuses the suggestion, and a second click takes it back', () =>
     run({ suggestion: 'Skiing' }, async (page) => {
         await row_has(page, 1, 'Skiing');
         await page.press(button(1, 'No'));
-        await page.wait_for(`${button(1, 'OK')} === undefined`);
+        await page.wait_for(`${button(1, 'Move')} === undefined`);
         assert.equal(await page.evaluate(`${button(1, 'No')}.ariaPressed`), 'true');
         await page.press(button(1, 'No'));
-        await page.wait_for(`${button(1, 'OK')} !== undefined`);
+        await page.wait_for(`${button(1, 'Move')} !== undefined`);
         await places_are(INBOX[1], ['Inbox']);
     }));
 
@@ -112,11 +112,11 @@ test('a move that fails brings the row back with the reason', () =>
     run({ suggestion: 'Skiing' }, async (page) => {
         popup.api.failures.add('POST /link/move');
         await row_has(page, 0, 'Skiing');
-        await page.press(button(0, 'OK'));
+        await page.press(button(0, 'Move'));
         await row_has(page, 0, 'Not moved. LinkLink has a problem');
         await inbox_count_is(page, 3);
         popup.api.failures.clear();
-        await page.press(button(0, 'OK'));
+        await page.press(button(0, 'Move'));
         await row_has(page, 0, 'moved to Skiing');
         await places_are(INBOX[0], ['Skiing']);
         popup.api.failures.add('POST /link/move');
@@ -128,9 +128,9 @@ test('a move that fails brings the row back with the reason', () =>
 test('the keyboard sorts one link after the other', () =>
     run({ suggestion: 'Skiing' }, async (page) => {
         await row_has(page, 0, 'Skiing');
-        await page.evaluate(`${button(0, 'OK')}.focus()`);
+        await page.evaluate(`${button(0, 'Move')}.focus()`);
         for (const index of [0, 1, 2]) {
-            await page.wait_for(`document.activeElement === ${button(index, 'OK')}`);
+            await page.wait_for(`document.activeElement === ${button(index, 'Move')}`);
             await page.key('Enter');
             await row_has(page, index, 'moved to Skiing');
         }
