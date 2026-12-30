@@ -8,8 +8,8 @@ import { find, message_is, popup_start } from '../tests/lib/save/popup.ts';
 
 /** The size that the store wants. */
 const VIEWPORT = { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false };
-/** The same shape as the popup. Wide enough for two lists side by side, and too narrow for the names in the menu. */
-const VIEWPORT_IMPORT = { width: 700, height: 750, deviceScaleFactor: 2, mobile: false };
+/** Wide enough for the three steps side by side. */
+const VIEWPORT_IMPORT = { width: 1152, height: 600, deviceScaleFactor: 2, mobile: false };
 
 const TAB = { url: 'https://www.kingarthurbaking.com/recipes/focaccia', title: 'Easy focaccia with rosemary' };
 const TABS_OTHERS = [{ url: 'https://en.wikipedia.org/wiki/Sourdough', title: 'Sourdough' }];
@@ -71,81 +71,49 @@ const SCREENSHOTS: { name: string; title: string; prepare: (page: BrowserPage) =
     }
 ];
 
-/** The bookmarks of the browser: folders with the names and the addresses of websites. */
-const BOOKMARKS: Record<string, [name: string, url: string][]> = {
-    Cooking: [
-        ['Pizza dough that always works', 'https://www.seriouseats.com/pizza'],
-        ['Ramen', 'https://en.wikipedia.org/wiki/Ramen'],
-        ['Bagels', 'https://www.kingarthurbaking.com/recipes/bagels'],
-        ['How to cut an onion', 'https://www.seriouseats.com/knife-skills'],
-        ['Miso', 'https://en.wikipedia.org/wiki/Miso']
-    ],
-    'Web development': [
-        ['CSS grid', 'https://developer.mozilla.org/docs/Web/CSS/grid'],
-        ['Web APIs', 'https://developer.mozilla.org/docs/Web/API'],
-        ['HTTP', 'https://en.wikipedia.org/wiki/HTTP'],
-        ['CSS anchor positioning', 'https://developer.mozilla.org/docs/Web/CSS/anchor']
-    ],
-    Garden: [
-        ['Wren', 'https://www.allaboutbirds.org/guide/wren'],
-        ['Bird feeder', 'https://en.wikipedia.org/wiki/Bird_feeder'],
-        ['A birdhouse from old wood', 'https://www.instructables.com/birdhouse'],
-        ['European robin', 'https://en.wikipedia.org/wiki/European_robin']
-    ],
-    Books: [
-        ['Frankenstein', 'https://www.gutenberg.org/ebooks/84'],
-        ['Dracula', 'https://www.gutenberg.org/ebooks/345'],
-        ['Moby Dick', 'https://www.gutenberg.org/ebooks/2701'],
-        ['Emma', 'https://www.gutenberg.org/ebooks/158']
-    ]
-};
 const ACCOUNT = { name: 'Alex Hill', username: 'alex', email: 'alex@example.com' };
 
-/** Runs in the import page: a login, the extension that gives the bookmarks, and all answers of the API. */
-function import_page_fake(api_url: string, account: object, folder: object) {
+/** Runs in the import page: a login, and no request to the real API. */
+function import_page_fake(api_url: string, account: object) {
     const LOGGED_IN = 3;
     localStorage.setItem('account_status', String(LOGGED_IN));
     localStorage.setItem('account_info', JSON.stringify(account));
-    const sendMessage = (_id: string, _message: string, onanswer: (answer: object) => void) => onanswer(folder);
-    Object.assign((window.chrome ??= {} as typeof chrome), { runtime: { sendMessage } });
     const fetch_real = window.fetch;
     window.fetch = async (input, init) => {
         const { href, pathname } = new URL(input instanceof Request ? input.url : input, location.href);
         if (!href.startsWith(api_url)) return fetch_real(input, init);
         if (pathname === '/auth/check_auth') return Response.json(account);
-        if (pathname === '/import/known') return Response.json({ urls: [] });
-        if (pathname === '/import/check') return Response.json(JSON.parse(String(init?.body)).urls.map(() => 'works'));
         return Response.json({ detail: 'Not Found' }, { status: 404 });
     };
 }
 
 async function import_page_open(browser: Browser) {
-    const folders = Object.entries(BOOKMARKS).map(([name, links]) => ({
-        ...{ name, is_root: false, folders: [] },
-        links: links.map(([name, url]) => ({ name, url }))
-    }));
-    const values = [site.api_url, ACCOUNT, { name: '', is_root: true, links: [], folders }];
     const script_first = `if (location.origin === ${JSON.stringify(site.website_url)})
-        (${import_page_fake})(...${JSON.stringify(values)});`;
+        (${import_page_fake})(...${JSON.stringify([site.api_url, ACCOUNT])});`;
     const page = await browser.page_open({ script_first, viewport: VIEWPORT_IMPORT });
-    await page.goto(`${site.website_url}/import#extension=sample`);
-    await page.wait_for(`document.querySelector('h1')?.innerText === 'Your new lists'`);
-    await page.wait_for(`document.querySelector('main').innerText.includes('No link looks dead')`);
+    await page.goto(`${site.website_url}/import`);
+    await page.wait_for(`document.querySelector('h1')?.innerText === 'Bring your bookmarks'`);
     // Without the frame around the focus and without the scrollbar.
     await page.evaluate(`document.activeElement.blur(); document.querySelector('main').style.scrollbarWidth = 'none'`);
     return page;
 }
 
-const frame_html = (title: string, logo: string, popup: string) => `<style>
+/** The picture is beside the title, or below it with `is_wide`. */
+const frame_html = (title: string, logo: string, picture: string, is_wide: boolean) => `<style>
     body { margin: 0; height: 800px; display: flex; align-items: center; gap: 72px; padding: 0 64px; box-sizing: border-box;
         background: #20252b; color: #fff; font-family: verdana, sans-serif; }
     section { flex: 1; }
     section img { width: 72px; }
     h1 { margin: 32px 0 0; font-size: 44px; line-height: 1.25; text-wrap: balance; }
     body > img { height: 690px; border-radius: 12px; box-shadow: 0 16px 48px #0008; }
+    .wide { flex-direction: column; justify-content: center; align-items: start; gap: 32px; }
+    .wide section { flex: none; display: flex; align-items: center; gap: 24px; }
+    .wide h1 { margin: 0; }
+    .wide > img { height: 600px; }
 </style>
+<body class="${is_wide ? 'wide' : ''}">
 <section><img src="data:image/svg+xml;base64,${logo}"><h1>${title}</h1></section>
-<img src="data:image/png;base64,${popup}">`;
+<img src="data:image/png;base64,${picture}">`;
 
 /** The website loads the images below the window later. */
 const images_are_loaded = `document.readyState === 'complete' && [...document.images].every((image) =>
@@ -160,7 +128,12 @@ async function screenshots_make(folder: string) {
     const { api, browser } = popup;
 
     /** Takes the picture of the page, closes the page, and puts the picture beside the title. */
-    async function screenshot_make(name: string, title: string, page: BrowserPage & { close: () => unknown }) {
+    async function screenshot_make(
+        name: string,
+        title: string,
+        page: BrowserPage & { close: () => unknown },
+        is_wide = false
+    ) {
         await page.pointer_move(0, 599);
         await page.wait_for(`${images_are_loaded} && document.fonts.status === 'loaded'`);
         await page.wait_for(`document.getAnimations().every(({ playState }) => playState !== 'running')`);
@@ -169,7 +142,7 @@ async function screenshots_make(folder: string) {
         await page.close();
 
         const frame = await browser.page_open({ script_first: '', viewport: VIEWPORT });
-        const html = frame_html(title, logo, await readFile(path, 'base64'));
+        const html = frame_html(title, logo, await readFile(path, 'base64'), is_wide);
         await frame.evaluate(`document.write(${JSON.stringify(html)}); document.close()`);
         await frame.wait_for(images_are_loaded);
         await frame.screenshot(path);
@@ -194,7 +167,7 @@ async function screenshots_make(folder: string) {
             await prepare(page);
             await screenshot_make(name, title, page);
         }
-        await screenshot_make('4-import', 'Import your browser bookmarks', await import_page_open(browser));
+        await screenshot_make('4-import', 'Import your browser bookmarks', await import_page_open(browser), true);
     } finally {
         await popup.stop();
     }
