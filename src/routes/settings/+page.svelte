@@ -130,7 +130,14 @@
             'Saves the website to your inbox.',
             __BROWSER_NAME__ === 'safari' ? shortcut_value : shortcut_control
         )}
-        {@render setting('div', 'bookmarks', 'Browser bookmarks', 'Turns them into private lists.', bookmarks_control)}
+        <!-- The Chrome Web Store wants this notice before the click, because the import page starts at once. -->
+        {@render setting(
+            'div',
+            'bookmarks',
+            'Browser bookmarks',
+            'Sends their names, addresses and folders to LinkLink to make private lists. AI from Cloudflare can sort them, and our server opens the links to find dead ones.',
+            bookmarks_control
+        )}
         <ErrorText text={error} />
     </section>
 </div>
