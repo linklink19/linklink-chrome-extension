@@ -42,6 +42,39 @@ Safari:
 | `linklink-firefox-<version>.zip` | Firefox Add-ons |
 | `linklink-source-<version>.zip` | The reviewers of Mozilla |
 
+### Chrome Web Store
+
+1. Run `just package --upload-to-store`. It runs the checks, builds, makes the screenshots and uploads the ZIP file as a
+   draft. At the end, it shows the changed permissions, the folder of the screenshots and the address of the dashboard.
+2. If the screenshots changed, upload them in the dashboard. The store has no other way for them.
+3. If a permission is new, give the reason under "Privacy".
+4. Click "Submit for review".
+
+The command works only for the last commit of `main` on GitHub, without open changes, and with a version that is higher than
+the one of the users. It stops while a different version is in review. It needs `just` 1.51 or later.
+
+`store/screenshots.ts` has the views, the titles and the sample data of the screenshots. The picture of the import is from
+the page on linklink.ink, so a new version of that page must be online first.
+
+Do this one time:
+
+1. Turn on 2-step verification for the Google account of the store.
+2. In the [Google Cloud Console](https://console.cloud.google.com), open the project for publishing. It is not the project
+   of the Google login. Enable "Chrome Web Store API" and "IAM Service Account Credentials API".
+3. Make a service account in it, without permissions and without a key.
+4. On the page of the service account, under "Principals with access", give your own account the role "Service Account
+   Token Creator".
+5. In the dashboard, add the email of the service account.
+6. Run `brew install --cask gcloud-cli`, then `gcloud auth login`.
+7. Write the file `.env` in this folder. Git ignores it. The publisher id is in the dashboard under Publisher > Settings.
+
+   ```
+   STORE_PUBLISHER_ID=...
+   STORE_SERVICE_ACCOUNT=...@....iam.gserviceaccount.com
+   ```
+
+There is no key on the computer: `gcloud` gets access for one hour each time.
+
 ### Edge
 
 - An account in the [Partner Center](https://partner.microsoft.com/dashboard/microsoftedge) is free. A review takes up to 7 business days.

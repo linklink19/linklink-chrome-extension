@@ -97,6 +97,7 @@ export async function popup_start() {
 
     return {
         api,
+        browser,
         /** Opens the save view and waits for the lists. */
         async open(scenario: Scenario, { is_motion_reduced = false } = {}) {
             api.scenario_set(scenario);

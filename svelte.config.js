@@ -44,6 +44,9 @@ const config = {
         // See https://kit.svelte.dev/docs/adapters for more information about adapters.
         adapter: is_chrome_store ? adapter() : adapter_own_manifest(),
         appDir: 'app',
+        typescript: {
+            config: (config) => ({ ...config, include: [...config.include, '../store/**/*.ts'] })
+        },
         // Mozilla builds the source again and compares the files, so the name must not be the time of the build.
         ...(browser_name === 'firefox' && { version: { name: manifest_version } }),
         // Chrome starts the service worker itself, because the manifest names it.

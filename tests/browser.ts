@@ -20,6 +20,7 @@ interface PageOptions {
     /** Runs in each new document before its own scripts. */
     script_first: string;
     is_motion_reduced?: boolean;
+    viewport?: typeof VIEWPORT;
 }
 
 /** With `has_extensions`, `extension_load` works. Chrome permits it only over a pipe. */
@@ -86,7 +87,10 @@ const address_read = (chrome: ChildProcess): Promise<string> =>
         });
     });
 
-async function page_connect(address: string, { script_first, is_motion_reduced = false }: PageOptions) {
+async function page_connect(
+    address: string,
+    { script_first, is_motion_reduced = false, viewport = VIEWPORT }: PageOptions
+) {
     const socket = new WebSocket(address);
     await new Promise((resolve) => socket.addEventListener('open', resolve, { once: true }));
     const answers = new Map<number, { resolve: (result: never) => void; reject: (error: Error) => void }>();
@@ -111,7 +115,7 @@ async function page_connect(address: string, { script_first, is_motion_reduced =
     await send('Page.enable');
     await send('Runtime.enable');
     await send('Emulation.setFocusEmulationEnabled', { enabled: true });
-    await send('Emulation.setDeviceMetricsOverride', VIEWPORT);
+    await send('Emulation.setDeviceMetricsOverride', viewport);
     const motion = { name: 'prefers-reduced-motion', value: is_motion_reduced ? 'reduce' : 'no-preference' };
     await send('Emulation.setEmulatedMedia', { features: [motion] });
     await send('Page.addScriptToEvaluateOnNewDocument', { source: script_first });

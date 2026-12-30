@@ -47,12 +47,22 @@ safari-app folder app_id:
         CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- build
 
 # Make the files for the stores in package/: Chrome (also Edge and Opera), Firefox, and the source for Mozilla.
-package: build build-firefox
+[arg("is_uploaded", long="upload-to-store", value="true", help="Also make screenshots and upload the Chrome file as a draft")]
+package is_uploaded="false": (_store-check is_uploaded) build build-firefox
     mkdir -p package
     rm -f package/linklink-*-{{ version }}.zip
     cd build && zip --quiet --recurse-paths ../package/linklink-chrome-{{ version }}.zip .
     cd build-firefox && zip --quiet --recurse-paths ../package/linklink-firefox-{{ version }}.zip .
     git archive --output package/linklink-source-{{ version }}.zip HEAD
+    {{ if is_uploaded == "true" { "just _store-upload" } else { "" } }}
+
+_store-upload:
+    node store/screenshots.ts package/screenshots-{{ version }}
+    node store/main.ts upload package/linklink-chrome-{{ version }}.zip package/screenshots-{{ version }}
+
+# The questions to the store come first, because the checks need some minutes.
+_store-check is_uploaded:
+    {{ if is_uploaded == "true" { "node store/main.ts check && just check" } else { "" } }}
 
 # Check types, formatting and code, then run the unit and browser tests.
 check: types lint test test-browser

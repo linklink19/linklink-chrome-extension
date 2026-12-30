@@ -41,7 +41,7 @@ class Refusal {
 
 const ACCOUNT = {
     categorisation_credits: 0,
-    email: 'fake@example.com',
+    email: 'alex@example.com',
     name: 'Alex Hill',
     purchased_early_bird: false,
     username: 'alex'
@@ -73,6 +73,10 @@ export class ApiFake {
     inbox = list_new('Inbox');
     lists: List[] = [];
     suggestion?: string;
+    /** The name of the suggested list for an address. The other links get `suggestion`. */
+    suggestions = new Map<string, string>();
+    /** The API that gives the icons of websites. Without it, there are none. */
+    icons_api_url: string | null = null;
     is_automatic = false;
     is_logged_in = true;
     /** The name of a list of someone else that the user can only read. The API gives it only as a pin. */
@@ -98,6 +102,10 @@ export class ApiFake {
             for await (const chunk of request) body += chunk;
             const { pathname: path, searchParams } = new URL(request.url!, 'http://localhost');
             const operation = `${request.method} ${path}`;
+            if (this.icons_api_url && path.startsWith('/favicon/')) {
+                response.writeHead(302, { Location: this.icons_api_url + path }).end();
+                return;
+            }
             this.operations.push(operation);
             await this.#waits.get(operation_kind(operation));
             const answer =
@@ -143,6 +151,7 @@ export class ApiFake {
             list.links.unshift({ ...link_new(list.id, earlier!.url), description: `From ${list.name}` });
         this.lists.forEach((list, index) => (list.color = COLORS[index % COLORS.length]));
         this.suggestion = suggestion;
+        this.suggestions.clear();
         this.is_automatic = is_automatic;
     }
 
@@ -225,10 +234,10 @@ export class ApiFake {
             const list = this.#all.find(has_link);
             if (!list) return new Refusal(404, 'Not Found');
             const link = list.links.find(({ id }) => id === link_id);
-            return { link, list: this.#target(list), ...this.#answer_suggestion(), is_sorting: false };
+            return { link, list: this.#target(list), ...this.#answer_suggestion(link!), is_sorting: false };
         }
         if (operation === 'GET /inbox/suggestions')
-            return this.inbox.links.map(({ id }) => ({ link_id: id, ...this.#answer_suggestion() }));
+            return this.inbox.links.map((link) => ({ link_id: link.id, ...this.#answer_suggestion(link) }));
         if (operation === 'GET /account/settings' || operation === 'PUT /account/settings') {
             if (body) this.is_automatic = body.save_mode === 'automatic';
             return { save_mode: this.is_automatic ? 'automatic' : 'confirm' };
@@ -285,8 +294,9 @@ export class ApiFake {
         return this.pinned_ids.flatMap((id) => this.lists.filter((list) => list.id === id)).map(this.output);
     }
 
-    #answer_suggestion(): { suggestion: Suggestion | null; choices: Suggestion[] } {
-        const list = this.lists.find(({ name }) => name === this.suggestion);
+    #answer_suggestion({ url }: Link): { suggestion: Suggestion | null; choices: Suggestion[] } {
+        const list_name = this.suggestions.get(url ?? '') ?? this.suggestion;
+        const list = this.lists.find(({ name }) => name === list_name);
         const suggestion = list ? { lili_id: list.id, list_name: list.name } : null;
         return { suggestion, choices: suggestion ? [suggestion] : [] };
     }
